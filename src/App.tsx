@@ -1,5 +1,6 @@
 import logo from '../public/favicon.svg'
 import { PROTO, ProtoBar } from './proto'
+import { CoinRain, resetCoinSession } from './screens/CoinRain'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarDays, Lock, Settings as SettingsIcon, ShieldCheck, Users } from 'lucide-react'
 import { c, EASE, Toast, useWide } from './ui'
@@ -99,6 +100,8 @@ export default function App() {
     if (DEMO) return location.reload()
     await vault.flush()
     vault.lock()
+    resetCoinSession()
+    setCoins(false)
     setDataRaw(null)
     setScansRaw([])
     setBoot({ state: 'locked', label: vault.folderLabel(), needsPermission: false })
@@ -127,6 +130,15 @@ export default function App() {
     addEventListener('pagehide', out)
     return () => (removeEventListener('visibilitychange', out), removeEventListener('pagehide', out))
   }, [])
+
+  // גשם מטבעות אחרי שמירת טבלה (ההחלטה אם לשחק נמצאת ב-claimCoinRain)
+  const [coins, setCoins] = useState(false)
+  useEffect(() => {
+    const on = () => setCoins(true)
+    addEventListener('coin-rain', on)
+    return () => removeEventListener('coin-rain', on)
+  }, [])
+  const coinRain = coins && <CoinRain lift={!wide} onEnd={() => setCoins(false)} />
 
   const toast = useCallback((t: string, action?: ToastAction) => {
     setToastText({ text: t, action })
@@ -214,6 +226,7 @@ export default function App() {
           </div>
         </header>
         <main style={{ flex: 1, width: '100%', maxWidth: 1184, margin: '0 auto', padding: '0 32px 48px' }}>{screen}</main>
+        {coinRain}
         <Toast t={toastText} onDone={() => setToastText(null)} />
       </div>
     )
@@ -254,6 +267,7 @@ export default function App() {
           )
         })}
       </nav>
+      {coinRain}
       <Toast t={toastText} onDone={() => setToastText(null)} lift />
     </div>
   )
