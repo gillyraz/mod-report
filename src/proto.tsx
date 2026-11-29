@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FlaskConical } from 'lucide-react'
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib'
 import { Button } from './ui'
 import type { Patient } from './model'
+import { DEMO } from './env'
 
 /** גרסת ניסיון לצפייה: המידע נשמר רק בזיכרון, ובמקום שמירת קבצים מוצגת רשימת הקבצים */
 export const PROTO = import.meta.env.VITE_PROTO === '1'
@@ -29,6 +30,17 @@ async function samplePdf(label: string, rows: number) {
 /** פס עליון בגרסת הניסיון */
 export function ProtoBar({ patients }: { patients: Patient[] }) {
   const [busy, setBusy] = useState(false)
+  // הדגמה: שלושה מטופלים נפתחים כבר עם סריקה מצורפת, כדי שמי שנכנס יראה מיד גם מטופלים מוכנים לדיווח
+  const seeded = useRef(false)
+  useEffect(() => {
+    if (!DEMO || seeded.current) return
+    seeded.current = true
+    const named = patients.filter((p) => !p.archived && p.referralNo).slice(0, 3)
+    window.setTimeout(async () => {
+      const files = await Promise.all(named.map((p) => samplePdf(p.referralNo, 4)))
+      window.dispatchEvent(new CustomEvent('proto-import', { detail: files }))
+    }, 300)
+  }, [])
   const sample = async () => {
     setBusy(true)
     const named = patients.filter((p) => !p.archived && p.referralNo).slice(0, 3)
@@ -40,7 +52,14 @@ export function ProtoBar({ patients }: { patients: Patient[] }) {
     <div style={{ background: '#FFF3DC', color: '#6B4100', borderBottom: '1px solid #F1DDB4' }}>
       <div style={{ maxWidth: 1184, margin: '0 auto', padding: '8px 32px', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', fontSize: 14 }}>
         <FlaskConical size={18} style={{ flex: '0 0 18px' }} />
-        <span style={{ flex: 1, minWidth: 200 }}>גרסת ניסיון. המידע נמחק ברענון הדף, וקבצים לא נשמרים באמת.</span>
+        {DEMO ? (
+          <span style={{ flex: 1, minWidth: 200, display: 'flex', flexWrap: 'wrap', columnGap: 16 }}>
+            <span>הדגמה עם מטופלים בדויים. שום דבר לא נשמר, ורענון הדף מתחיל מחדש.</span>
+            <span dir="ltr" lang="en">Demo with fictional patients. Nothing is saved.</span>
+          </span>
+        ) : (
+          <span style={{ flex: 1, minWidth: 200 }}>גרסת ניסיון. המידע נמחק ברענון הדף, וקבצים לא נשמרים באמת.</span>
+        )}
         <Button onClick={sample} disabled={busy} style={{ height: 32, fontSize: 14 }}>
           {busy ? 'מכין…' : 'ייבוא סריקות לדוגמה'}
         </Button>
