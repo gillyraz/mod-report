@@ -1,5 +1,6 @@
 import { get as idbGet, set as idbSet, del as idbDel, keys as idbKeys } from 'idb-keyval'
 import { PROTO } from './proto'
+import { idbStore, pickerId, STAGING, STAGING_MARK } from './env'
 import { forgetTour } from './screens/Tour'
 import { defaultSettings, loadData, loadScans, wipeAll as wipeLegacy, type Data, type Scan } from './model'
 
@@ -120,11 +121,11 @@ function browserStore(label: string): Store {
   return {
     kind: PROTO ? 'fs' : 'browser',
     label,
-    read: async (p) => (PROTO ? mem.get(p) ?? null : ((await idbGet(k(p))) as Uint8Array | undefined) ?? null),
-    write: async (p, b) => void (PROTO ? mem.set(p, b) : await idbSet(k(p), b)),
-    remove: async (p) => void (PROTO ? mem.delete(p) : await idbDel(k(p))),
+    read: async (p) => (PROTO ? mem.get(p) ?? null : ((await idbGet(k(p), idbStore)) as Uint8Array | undefined) ?? null),
+    write: async (p, b) => void (PROTO ? mem.set(p, b) : await idbSet(k(p), b, idbStore)),
+    remove: async (p) => void (PROTO ? mem.delete(p) : await idbDel(k(p), idbStore)),
     list: async (dir) => {
-      const all = PROTO ? [...mem.keys()] : ((await idbKeys()) as string[]).filter((x) => typeof x === 'string' && x.startsWith('vault:')).map((x) => x.slice(6))
+      const all = PROTO ? [...mem.keys()] : ((await idbKeys(idbStore)) as string[]).filter((x) => typeof x === 'string' && x.startsWith('vault:')).map((x) => x.slice(6))
       return all.filter((x) => x.startsWith(dir + '/')).map((x) => x.slice(dir.length + 1))
     },
   }
@@ -176,7 +177,7 @@ export type Boot = { state: 'setup'; legacy: boolean } | { state: 'locked'; labe
 
 /** בכניסה: האם כבר נבחר מקום שמירה */
 export async function boot(): Promise<Boot> {
-  const cfg = PROTO ? protoCfg : ((await idbGet(CONFIG).catch(() => undefined)) as Config | undefined)
+  const cfg = PROTO ? protoCfg : ((await idbGet(CONFIG, idbStore).catch(() => undefined)) as Config | undefined)
   const legacy = PROTO ? false : !!(await loadData().catch(() => null))?.patients.length
   if (!cfg) return { state: 'setup', legacy }
   if (cfg.kind === 'fs' && !PROTO) {
@@ -190,7 +191,7 @@ export async function boot(): Promise<Boot> {
 let protoCfg: Config | undefined
 
 // כרום מחזיר AbortError גם כשסוגרים את חלון הבחירה וגם כשלוחצים Don't Allow, ולכן 'cancel' מכסה את שניהם
-export type Pick = { ok: true; label: string; existing: boolean } | { ok: false; reason: 'cancel' | 'denied' | 'unsupported' }
+export type Pick = { ok: true; label: string; existing: boolean } | { ok: false; reason: 'cancel' | 'denied' | 'unsupported' | 'production' }
 
 /** בחירת תיקייה. מחזיר אם כבר יש בה מידע של הכלי */
 export async function pickFolder(): Promise<Pick> {
@@ -200,9 +201,13 @@ export async function pickFolder(): Promise<Pick> {
   }
   if (!('showDirectoryPicker' in window)) return { ok: false, reason: 'unsupported' }
   try {
-    const dir = (await (window as unknown as { showDirectoryPicker: (o: object) => Promise<Dir> }).showDirectoryPicker({ mode: 'readwrite', id: 'mod-report', startIn: 'documents' })) as Dir
-    store = fsStore(dir)
-    return { ok: true, label: dir.name, existing: !!(await store.read(DATA)) }
+    const dir = (await (window as unknown as { showDirectoryPicker: (o: object) => Promise<Dir> }).showDirectoryPicker({ mode: 'readwrite', id: pickerId, startIn: 'documents' })) as Dir
+    const st = fsStore(dir)
+    const existing = !!(await st.read(DATA))
+    // בסביבת הבדיקה: לא פותחים תיקייה שיש בה מידע אמיתי (מידע של הכלי בלי קובץ הסימון של סביבת הבדיקה)
+    if (STAGING && existing && !(await st.read(STAGING_MARK))) return (lastDir = null), { ok: false, reason: 'production' }
+    store = st
+    return { ok: true, label: dir.name, existing }
   } catch (e) {
     return { ok: false, reason: (e as Error)?.name === 'NotAllowedError' ? 'denied' : 'cancel' }
   }
@@ -218,7 +223,7 @@ async function remember() {
   if (PROTO) return void (protoCfg = { kind: 'browser' })
   // נשמרת רק ההפניה לתיקייה (בלי תוכן), כדי לבקש הרשאה בכניסה הבאה
   const cfg: Config = store.kind === 'fs' && lastDir ? { kind: 'fs', dir: lastDir } : { kind: 'browser' }
-  await idbSet(CONFIG, cfg)
+  await idbSet(CONFIG, cfg, idbStore)
 }
 
 /** יצירת כספת חדשה בתיקייה שנבחרה. מעביר לתוכה מידע ישן שנשמר בדפדפן, אם יש */
@@ -228,6 +233,7 @@ export async function create(password: string): Promise<{ data: Data; scans: Sca
   const data = PROTO ? emptyData() : await loadData()
   const scans = PROTO ? [] : await loadScans()
   written = new Set()
+  if (STAGING && store) await store.write(STAGING_MARK, enc.encode('התיקייה הזו שייכת לסביבת הבדיקה של כלי הדיווח החודשי. אין לשמור כאן מידע אמיתי.\n'))
   await writeAll(data, scans)
   await remember()
   if (!PROTO) await wipeLegacy()
@@ -352,7 +358,7 @@ export async function moveFolder(): Promise<Move> {
   if (!('showDirectoryPicker' in window)) return { ok: false, reason: 'unsupported' }
   let dir: Dir
   try {
-    dir = await (window as unknown as { showDirectoryPicker: (o: object) => Promise<Dir> }).showDirectoryPicker({ mode: 'readwrite', id: 'mod-report' })
+    dir = await (window as unknown as { showDirectoryPicker: (o: object) => Promise<Dir> }).showDirectoryPicker({ mode: 'readwrite', id: pickerId })
   } catch {
     return { ok: false, reason: 'cancel' }
   }
@@ -427,11 +433,12 @@ export async function wipe() {
       await store.removeDir(TABLE_DIR)
     } else for (const n of await store.list(SCAN_DIR)) await store.remove(`${SCAN_DIR}/${n}`)
     await store.remove(DATA)
+    if (STAGING) await store.remove(STAGING_MARK)
     await store.removeRootIfEmpty?.()
   }
   forgetTour()
   if (PROTO) protoCfg = undefined
-  else (await idbDel(CONFIG).catch(() => {}), await wipeLegacy().catch(() => {}))
+  else (await idbDel(CONFIG, idbStore).catch(() => {}), await wipeLegacy().catch(() => {}))
   store = null
   key = null
   salt = null

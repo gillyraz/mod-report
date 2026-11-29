@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Lightbulb, X } from 'lucide-react'
 import { Button, c, EASE } from '../ui'
+import { lsKey } from '../env'
 
 /** ההסבר על עמוד החודש: 4 בועות. בכניסה הבאה הוא מופיע מכווץ, ו-X מסתיר אותו לתמיד */
-const KEY = 'mod-report:tour'
+const KEY = lsKey('mod-report:tour')
 type State = 'seen' | 'off' | null
 const read = (): State => {
   try {

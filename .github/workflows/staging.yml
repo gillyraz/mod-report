@@ -1,0 +1,24 @@
+name: Staging
+
+# בדיקת בנייה לכל דחיפה לענף staging. אם היא עוברת, "Deploy to GitHub Pages" מפרסם אותה ב-/staging/
+on:
+  push:
+    branches: [staging]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+        env:
+          VITE_APP_ENV: staging

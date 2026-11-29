@@ -4,6 +4,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 
 const proto = process.env.VITE_PROTO === '1'
+// סביבת הבדיקה: נבנית לתת-תיקייה staging/ באותו אתר, עם אחסון נפרד בדפדפן (ראו src/env.ts)
+const staging = process.env.VITE_APP_ENV === 'staging'
 
 export default defineConfig({
   base: './',
@@ -25,13 +27,22 @@ export default defineConfig({
           `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />\n    <meta name="referrer" content="no-referrer" />`,
         ),
     },
+    staging && {
+      name: 'staging-title',
+      transformIndexHtml: (html: string) => html.replace('<title>', '<title>סביבת בדיקה · '),
+    },
     !proto && VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,woff2,mjs}'], maximumFileSizeToCacheInBytes: 6 * 1024 * 1024 },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,woff2,mjs}'],
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        // הגרסה האמיתית לא מגישה את עצמה במקום סביבת הבדיקה שיושבת מתחתיה
+        navigateFallbackDenylist: staging ? [] : [/\/staging\//],
+      },
       manifest: {
-        name: 'דיווח חודשי למשרד הביטחון',
-        short_name: 'דיווח חודשי',
+        name: staging ? 'סביבת בדיקה · דיווח חודשי' : 'דיווח חודשי למשרד הביטחון',
+        short_name: staging ? 'בדיקה · דיווח' : 'דיווח חודשי',
         lang: 'he',
         dir: 'rtl',
         start_url: './',

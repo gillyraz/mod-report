@@ -16,4 +16,14 @@ npm run dev
 npm run build
 ```
 
-כל דחיפה ל-`main` מעלה גרסה חדשה ל-GitHub Pages.
+## סביבות
+
+| סביבה | ענף | כתובת |
+|---|---|---|
+| הגרסה האמיתית | `main` | `https://gillyraz.github.io/mod-report/` |
+| סביבת בדיקה | `staging` | `https://gillyraz.github.io/mod-report/staging/` |
+
+- כל שינוי עולה קודם לענף `staging` ונבדק בסביבת הבדיקה.
+- מעבר לגרסה האמיתית: Pull Request מ-`staging` ל-`main`, רק אחרי אישור של גילי.
+- סביבת הבדיקה משתמשת באחסון נפרד בדפדפן, בתיקייה אחרת במחשב, ומסרבת לפתוח תיקייה שיש בה מידע אמיתי. יש בה פס "סביבת בדיקה" וכפתור שמוסיף מטופלים בדויים.
+- בנייה מקומית של סביבת הבדיקה: `VITE_APP_ENV=staging npm run build`.

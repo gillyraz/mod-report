@@ -1,12 +1,13 @@
 import type { Sig } from './detect'
 import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval'
+import { idbStore } from './env'
 
 // בגרסת הניסיון, או כשהדפדפן חוסם אחסון, המידע נשמר בזיכרון בלבד
 const mem = new Map<string, unknown>()
 const PROTO = import.meta.env.VITE_PROTO === '1'
-const get = async (k: string) => (PROTO ? mem.get(k) : idbGet(k).catch(() => mem.get(k)))
-const set = async (k: string, v: unknown) => (PROTO ? void mem.set(k, v) : idbSet(k, v).catch(() => void mem.set(k, v)))
-const del = async (k: string) => (PROTO ? void mem.delete(k) : idbDel(k).catch(() => void mem.delete(k)))
+const get = async (k: string) => (PROTO ? mem.get(k) : idbGet(k, idbStore).catch(() => mem.get(k)))
+const set = async (k: string, v: unknown) => (PROTO ? void mem.set(k, v) : idbSet(k, v, idbStore).catch(() => void mem.set(k, v)))
+const del = async (k: string) => (PROTO ? void mem.delete(k) : idbDel(k, idbStore).catch(() => void mem.delete(k)))
 
 export type Patient = {
   id: string
