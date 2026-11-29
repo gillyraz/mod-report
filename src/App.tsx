@@ -6,7 +6,7 @@ import { c, EASE, Toast, useWide } from './ui'
 import { monthKey, type Data, type Scan } from './model'
 import * as vault from './vault'
 import Gate from './screens/Gate'
-import { STAGING } from './env'
+import { DEMO, STAGING } from './env'
 import { addDemo, demoSummary, hasDemo, StagingBar, StagingChip } from './staging'
 import MonthScreen from './screens/MonthScreen'
 import PatientsScreen from './screens/PatientsScreen'
@@ -54,6 +54,17 @@ export default function App() {
 
   const [boot, setBoot] = useState<vault.Boot | null>(null)
   useEffect(() => {
+    if (DEMO) {
+      // הדגמה: בלי תיקייה וסיסמה. כספת בזיכרון עם המטופלים הבדויים, ישר לעמוד החודש
+      ;(async () => {
+        await vault.pickFolder()
+        const r = await vault.create(crypto.randomUUID())
+        setScansRaw(r.scans)
+        setDataRaw(addDemo(r.data, monthKey(new Date())))
+        setBoot({ state: 'setup', legacy: false })
+      })()
+      return
+    }
     vault.boot().then(setBoot)
   }, [])
   const dataRef = useRef<Data | null>(null)
@@ -84,6 +95,8 @@ export default function App() {
     setTab('month')
   }, [])
   const lock = useCallback(async () => {
+    // בהדגמה אין סיסמה לפתוח בה, אז נעילה מתחילה את ההדגמה מחדש
+    if (DEMO) return location.reload()
     await vault.flush()
     vault.lock()
     setDataRaw(null)
@@ -91,6 +104,7 @@ export default function App() {
     setBoot({ state: 'locked', label: vault.folderLabel(), needsPermission: false })
   }, [])
   const restart = useCallback(() => {
+    if (DEMO) return location.reload()
     setDataRaw(null)
     setScansRaw([])
     setBoot({ state: 'setup', legacy: false })

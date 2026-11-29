@@ -6,10 +6,12 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 const proto = process.env.VITE_PROTO === '1'
 // סביבת הבדיקה: נבנית לתת-תיקייה staging/ באותו אתר, עם אחסון נפרד בדפדפן (ראו src/env.ts)
 const staging = process.env.VITE_APP_ENV === 'staging'
+// גרסת הדגמה לתיק העבודות: נבנית לתת-תיקייה demo/ (ראו scripts/build-demo.mjs)
+const demo = process.env.VITE_APP_ENV === 'demo'
 
 export default defineConfig({
   base: './',
-  build: proto ? { outDir: 'dist-proto', assetsInlineLimit: 100_000_000 } : undefined,
+  build: proto ? { outDir: demo ? 'dist-demo' : 'dist-proto', assetsInlineLimit: 100_000_000 } : undefined,
   plugins: [
     react(),
     proto && viteSingleFile(),
@@ -27,6 +29,10 @@ export default defineConfig({
           `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />\n    <meta name="referrer" content="no-referrer" />`,
         ),
     },
+    demo && {
+      name: 'demo-title',
+      transformIndexHtml: (html: string) => html.replace('<title>', '<title>הדגמה · '),
+    },
     staging && {
       name: 'staging-title',
       transformIndexHtml: (html: string) => html.replace('<title>', '<title>סביבת בדיקה · '),
@@ -38,7 +44,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,woff2,mjs}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // הגרסה האמיתית לא מגישה את עצמה במקום סביבת הבדיקה שיושבת מתחתיה
-        navigateFallbackDenylist: staging ? [] : [/\/staging\//],
+        navigateFallbackDenylist: staging ? [/\/demo\//] : [/\/staging\//, /\/demo\//],
       },
       manifest: {
         name: staging ? 'סביבת בדיקה · דיווח חודשי' : 'דיווח חודשי למשרד הביטחון',
