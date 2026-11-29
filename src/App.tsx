@@ -6,6 +6,8 @@ import { c, EASE, Toast, useWide } from './ui'
 import { monthKey, type Data, type Scan } from './model'
 import * as vault from './vault'
 import Gate from './screens/Gate'
+import { STAGING } from './env'
+import { addDemo, demoSummary, hasDemo, StagingBar, StagingChip } from './staging'
 import MonthScreen from './screens/MonthScreen'
 import PatientsScreen from './screens/PatientsScreen'
 import SettingsScreen from './screens/SettingsScreen'
@@ -122,7 +124,25 @@ export default function App() {
   useEffect(() => vault.onSaveError(() => toast('השמירה בתיקייה נכשלה. בודקים שהתיקייה עדיין קיימת ושיש גישה אליה.')), [toast])
 
   if (!boot) return null
-  if (!data) return <Gate key={boot.state} boot={boot} wide={wide} onOpen={open} />
+  if (!data)
+    return STAGING ? (
+      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+        <StagingBar wide={wide} />
+        <Gate key={boot.state} boot={boot} wide={wide} onOpen={open} />
+      </div>
+    ) : (
+      <Gate key={boot.state} boot={boot} wide={wide} onOpen={open} />
+    )
+  const stagingBar = STAGING && (
+    <StagingBar
+      wide={wide}
+      demoAdded={hasDemo(data)}
+      onDemo={() => {
+        setData((d) => addDemo(d, month))
+        toast(demoSummary())
+      }}
+    />
+  )
 
   const ctx: Ctx = { data, setData, scans, setScans, month, setMonth, toast, go: setTab, wide, headerH, lock, restart }
   const tabs: { id: Tab; label: string; icon: typeof Users }[] = [
@@ -144,11 +164,13 @@ export default function App() {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         {PROTO && <ProtoBar patients={data.patients} />}
+        {stagingBar}
         <header ref={headerRef} style={{ position: 'sticky', top: 0, zIndex: 20, background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', borderBottom: '1px solid rgba(230,235,243,0.9)' }}>
           <div style={{ maxWidth: 1184, margin: '0 auto', height: 64, padding: '0 32px', display: 'flex', alignItems: 'center', gap: 40 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <img src={logo} alt="" width={36} height={36} style={{ borderRadius: 12, boxShadow: '0 4px 10px -4px rgba(69,102,232,0.6)' }} />
               <span style={{ fontSize: 16, fontWeight: 600, whiteSpace: 'nowrap', letterSpacing: -0.1 }}>דיווח חודשי</span>
+              {STAGING && <StagingChip />}
             </div>
             <nav aria-label="ניווט ראשי" style={{ display: 'flex', gap: 4, padding: 4, borderRadius: 14, background: c.sub }}>
               {tabs.map((t) => {
@@ -185,10 +207,12 @@ export default function App() {
   // נייד: כותרת למעלה ותפריט בתחתית
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      {stagingBar}
       <header style={{ position: 'sticky', top: 0, zIndex: 20, background: c.primary, color: '#fff' }}>
         <div style={{ height: 64, padding: '0 16px', display: 'flex', alignItems: 'center', gap: 8 }}>
           <img src={logo} alt="" width={32} height={32} style={{ borderRadius: 8, boxShadow: '0 0 0 1px rgba(255,255,255,0.25)' }} />
           <span style={{ fontSize: 17, fontWeight: 600 }}>דיווח חודשי</span>
+          {STAGING && <StagingChip />}
           <span style={{ flex: 1 }} />
           <button onClick={lock} aria-label="נעילת הכלי" style={{ width: 40, height: 40, borderRadius: 12, border: 'none', background: 'rgba(255,255,255,0.16)', color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
             <Lock size={18} />

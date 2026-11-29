@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { STAGING } from '../env'
 import { AlertCircle, Check, Clock, Copy, ExternalLink, ScanLine, LockOpen, Eye, EyeOff, FileText, FolderOpen, KeyRound, Lock, ShieldCheck, Sheet, Users } from 'lucide-react'
 import logo from '../../public/favicon.svg'
 import { Button, c, EASE } from '../ui'
@@ -24,6 +25,7 @@ export default function Gate({ boot, wide, onOpen }: { boot: vault.Boot; wide: b
     const r = await vault.pickFolder()
     if (!r.ok) {
       if (r.reason === 'unsupported') return setNote('הדפדפן הזה לא מאפשר לבחור תיקייה. כדאי לפתוח את הכלי בכרום במחשב.')
+      if (r.reason === 'production') return setStep({ s: 'folder' }), setNote('בתיקייה הזו שמור המידע האמיתי, ולכן סביבת הבדיקה לא פותחת אותה. בוחרים תיקייה ריקה אחרת.')
       // חוזרים למסך בחירת התיקייה ומסבירים מה קרה, גם אם הבחירה התחילה ממסך הנעילה
       setStep({ s: 'folder' })
       return setRefused(r.reason)
@@ -34,7 +36,8 @@ export default function Gate({ boot, wide, onOpen }: { boot: vault.Boot; wide: b
   }
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    // בסביבת הבדיקה הפס העליון תופס חלק מהגובה, ולכן המסך ממלא רק את מה שנשאר
+    <div style={{ minHeight: STAGING ? 0 : '100vh', flex: 1, display: 'flex', flexDirection: 'column' }}>
       <header style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(14px)', borderBottom: '1px solid rgba(230,235,243,0.9)' }}>
         <div style={{ maxWidth: 1184, margin: '0 auto', height: 64, padding: wide ? '0 32px' : '0 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
           <img src={logo} alt="" width={36} height={36} style={{ borderRadius: 12, boxShadow: '0 4px 10px -4px rgba(69,102,232,0.6)' }} />
