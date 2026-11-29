@@ -7,6 +7,12 @@ import { createStore } from 'idb-keyval'
  */
 export const STAGING = import.meta.env.VITE_APP_ENV === 'staging'
 
+/*
+ * גרסת הדגמה (‎/demo/‎): לקישור מתיק העבודות. נבנית יחד עם VITE_PROTO=1, כך שהמידע נשמר רק בזיכרון.
+ * נפתחת ישר לתוך הכלי עם מטופלים בדויים, בלי בחירת תיקייה ובלי סיסמה. רענון הדף מתחיל מחדש.
+ */
+export const DEMO = import.meta.env.VITE_APP_ENV === 'demo'
+
 /** מסד הנתונים בדפדפן. בגרסה האמיתית undefined = מסד ברירת המחדל, כמו קודם */
 export const idbStore = STAGING ? createStore('mod-report-staging', 'keyval') : undefined
 
