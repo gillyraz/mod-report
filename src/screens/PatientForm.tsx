@@ -95,8 +95,10 @@ export default function PatientForm({
           <Field label="מספר תיק" value={fileNo} onChange={(v) => setFileNo(digits(v))} inputMode="numeric" dirLtr error={dup ? `המספר כבר שייך ל${dup.name}${dup.archived ? ' (בארכיון)' : ''}` : err(!fileNo.trim(), 'חסר מספר תיק')} />
           <Field label="מספר הפנייה" value={referralNo} onChange={(v) => setReferralNo(digits(v))} inputMode="numeric" dirLtr hint="מתעדכן כשמגיעה התחייבות חדשה" error={err(!referralNo.trim(), 'חסר מספר הפנייה')} />
         </div>
-        <Field label="ההפנייה בתוקף עד" type="date" value={validUntil} onChange={setValidUntil} dirLtr hint={`התאריך שמופיע בהתחייבות. התראה תופיע 10 ימים לפני שהיא פגה`} />
-        <Field label="סכום למפגש, לפני מע״מ" value={rate} onChange={(v) => setRate(v.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1'))} inputMode="decimal" suffix="₪" dirLtr hint="כפי שמודפס בעמודת ״סכום לתשלום״ בטופס" error={err(!(rateNum > 0), 'חסר סכום למפגש')} />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16 }}>
+          <Field label="ההפנייה בתוקף עד" type="date" value={validUntil} onChange={setValidUntil} dirLtr hint="התראה תופיע 10 ימים לפני שהיא פגה" />
+          <Field label="סכום למפגש, לפני מע״מ" value={rate} onChange={(v) => setRate(v.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1'))} inputMode="decimal" suffix="₪" dirLtr hint="כפי שמודפס בעמודת ״סכום לתשלום״ בטופס" error={err(!(rateNum > 0), 'חסר סכום למפגש')} />
+        </div>
         {changed && (
           <div style={{ display: 'flex', gap: 8, padding: '12px 16px', background: c.sub, borderRadius: 8, fontSize: 14, color: c.ink2, lineHeight: 1.5 }}>
             <CalendarPlus size={16} style={{ flex: '0 0 16px', marginTop: 2 }} />

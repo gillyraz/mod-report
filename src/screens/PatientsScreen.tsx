@@ -13,7 +13,7 @@ import PatientForm from './PatientForm'
 import { Avatar, PageBar } from './parts'
 import { DeptTag, ValidCell } from './deptParts'
 
-const COLS = 'minmax(200px, 2fr) 140px 1fr 1fr 1fr 1fr 24px'
+const COLS = 'minmax(200px, 2fr) 176px 1fr 1fr 1fr 1fr 24px'
 
 export default function PatientsScreen({ ctx }: { ctx: Ctx }) {
   const { data, setData, toast, wide, month } = ctx
@@ -86,13 +86,13 @@ export default function PatientsScreen({ ctx }: { ctx: Ctx }) {
           {wide && (
             <div style={{ display: 'grid', gridTemplateColumns: COLS, gap: 24, padding: '14px 24px', background: c.sub, fontSize: 12, color: c.ink3, fontWeight: 500 }}>
               <span>מטופל</span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 4, marginBlock: -6 }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 4, marginBlock: -6, whiteSpace: 'nowrap' }}>
                 אגף ·
                 <Select compact aria-label="סינון לפי אגף" value={dept} onChange={(e) => setDept(e.target.value as typeof dept)} style={{ height: 28, borderRadius: 8, border: 'none', background: 'transparent', color: c.ink, fontSize: 12, fontWeight: 600 }}>
                   <option value="all">הכול</option>
                   <option value="shikum">{DEPT_SHORT.shikum}</option>
                   <option value="family">{DEPT_SHORT.family}</option>
-                  {(noDept > 0 || dept === 'none') && <option value="none">לא נבחר אגף ({noDept})</option>}
+                  {(noDept > 0 || dept === 'none') && <option value="none">בלי אגף ({noDept})</option>}
                 </Select>
               </span>
               <span>מספר תיק</span>
