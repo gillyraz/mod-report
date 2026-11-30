@@ -79,7 +79,7 @@ export default function ImportSheet({ ctx, onClose, onDone }: { ctx: Ctx; onClos
       footer={
         <>
           {rows ? (
-            good.length > 0 && <Button kind="primary" icon={<UserPlus size={18} />} onClick={save}>
+            <Button kind="primary" icon={<UserPlus size={18} />} onClick={save} disabled={!good.length}>
               {good.length === 1 ? 'הוספת מטופל אחד' : `הוספת ${good.length} מטופלים`}
             </Button>
           ) : file ? null : (
