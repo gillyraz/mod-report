@@ -17,7 +17,18 @@ export type Patient = {
   rate: number // סכום למפגש לפני מע"מ, כפי שמודפס בטופס
   archived?: boolean
   addedAt?: number // מתי נוסף לרשימה
+  dept?: Dept
+  validUntil?: string // YYYY-MM-DD
 }
+
+export type Dept = 'shikum' | 'family'
+export const DEPT_LABEL: Record<Dept, string> = { shikum: 'אגף שיקום נכים', family: 'אגף משפחות שכולות' }
+export const DEPT_SHORT: Record<Dept, string> = { shikum: 'שיקום נכים', family: 'משפחות שכולות' }
+export const fmtDate = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return `${d}.${m}.${y}` }
+/** כמה ימים לפני שההפנייה פגה מתחילה ההתראה */
+export const EXPIRY_WARN_DAYS = 10
+export const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+export const daysLeft = (iso: string, now = new Date()) => Math.round((new Date(iso + 'T00:00').getTime() - new Date(now.toDateString()).getTime()) / 86400000)
 
 export type Entry = {
   signed: number
@@ -58,9 +69,25 @@ export type Data = {
   settings: Settings
   monthVat?: Record<string, Vat> // שיעור המע״מ של כל חודש, כפי שהיה בו
   reports?: Record<string, Report> // מתי נשמרה הטבלה של כל חודש, ועל מי
+  invoices?: Record<string, Invoice[]> // הטבלאות (חשבוניות) של כל חודש
 }
 
 export type Report = { at: number; ids: string[]; total: number }
+
+export type InvoiceKind = 'tax' | 'deal'
+export const KIND_LABEL: Record<InvoiceKind, string> = { tax: 'חשבונית מס', deal: 'חשבונית עסקה' }
+/** טבלה שנשמרה: כל טבלה היא חשבונית לאגף אחד, עם מספר שהמטפל מזין */
+export type Invoice = {
+  key: string // אגף + חלק, למשל shikum-1
+  dept: Dept
+  kind: InvoiceKind
+  no: string
+  date: string // YYYY-MM-DD
+  ids: string[]
+  total: number
+  at: number
+  paidAt?: number // מתי סומן שהתשלום התקבל
+}
 
 export const defaultSettings: Settings = {
   vatRate: 18,
@@ -81,6 +108,7 @@ export async function loadData(): Promise<Data> {
     settings: { ...defaultSettings, ...(d?.settings ?? {}) },
     monthVat: d?.monthVat ?? {},
     reports: d?.reports ?? {},
+    invoices: d?.invoices ?? {},
   }
 }
 
@@ -115,7 +143,7 @@ export const rateOf = (p: Patient, e: Entry | undefined) => e?.rate ?? p.rate
 export const refOf = (p: Patient, e: Entry | undefined) => e?.referralNo ?? p.referralNo
 /** פרטים שחסרים למטופל (למשל אחרי ייבוא מאקסל). בלעדיהם הוא לא נכנס לדיווח */
 export const missingOf = (p: Patient, e?: Entry) =>
-  [!p.fileNo.trim() && 'מספר תיק', !refOf(p, e).trim() && 'מספר הפנייה', !(rateOf(p, e) > 0) && 'סכום למפגש'].filter(Boolean) as string[]
+  [!p.dept && 'אגף', !p.fileNo.trim() && 'מספר תיק', !refOf(p, e).trim() && 'מספר הפנייה', !(rateOf(p, e) > 0) && 'סכום למפגש'].filter(Boolean) as string[]
 export const vatOf = (d: Data, month: string): Vat => d.monthVat?.[month] ?? { rate: d.settings.vatRate, exempt: d.settings.vatExempt }
 
 export function calc(p: Patient, e: Entry | undefined, v: Vat) {

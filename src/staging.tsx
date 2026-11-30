@@ -2,16 +2,19 @@ import { Check, FlaskConical, UserPlus } from 'lucide-react'
 import { Button, c } from './ui'
 import type { Data, Patient } from './model'
 
-/** מטופלים בדויים לסביבת הבדיקה. אחד מהם בלי מספר הפנייה, כדי לבדוק גם מטופל עם פרטים חסרים */
-const DEMO: (Omit<Patient, 'id' | 'addedAt'> & { signed: number; cancelled: number })[] = [
-  { name: 'אורי בן חיים', fileNo: '40211', referralNo: '7730115', rate: 420, signed: 4, cancelled: 0 },
-  { name: 'מיכל אדלר', fileNo: '40387', referralNo: '7731902', rate: 420, signed: 3, cancelled: 1 },
-  { name: 'יואב שטרן', fileNo: '41056', referralNo: '7729448', rate: 380, signed: 4, cancelled: 0 },
-  { name: 'נועה ברק', fileNo: '41290', referralNo: '7732560', rate: 450, signed: 2, cancelled: 0 },
-  { name: 'עמית גולן', fileNo: '41744', referralNo: '7733018', rate: 420, signed: 5, cancelled: 0 },
-  { name: 'שירה לוי-טל', fileNo: '42013', referralNo: '7733471', rate: 380, signed: 0, cancelled: 0 },
-  { name: 'דניאל פרץ', fileNo: '42388', referralNo: '7734205', rate: 450, signed: 0, cancelled: 0 },
-  { name: 'רוני אבידן', fileNo: '42561', referralNo: '', rate: 420, signed: 3, cancelled: 0 },
+/**
+ * מטופלים בדויים לסביבת הבדיקה. אחד בלי מספר הפנייה ואחד בלי אגף, כדי לבדוק פרטים חסרים.
+ * valid: בעוד כמה ימים ההפנייה פגה (שלילי = כבר פגה), כדי לבדוק את ההתראות
+ */
+const DEMO: (Omit<Patient, 'id' | 'addedAt' | 'validUntil'> & { signed: number; cancelled: number; valid: number })[] = [
+  { name: 'אורי בן חיים', fileNo: '40211', referralNo: '7730115', rate: 420, signed: 4, cancelled: 0, dept: 'shikum', valid: 210 },
+  { name: 'מיכל אדלר', fileNo: '40387', referralNo: '7731902', rate: 420, signed: 3, cancelled: 1, dept: 'family', valid: 120 },
+  { name: 'יואב שטרן', fileNo: '41056', referralNo: '7729448', rate: 380, signed: 4, cancelled: 0, dept: 'shikum', valid: 6 },
+  { name: 'נועה ברק', fileNo: '41290', referralNo: '7732560', rate: 450, signed: 2, cancelled: 0, dept: 'family', valid: 270 },
+  { name: 'עמית גולן', fileNo: '41744', referralNo: '7733018', rate: 420, signed: 5, cancelled: 0, dept: 'shikum', valid: -15 },
+  { name: 'שירה לוי-טל', fileNo: '42013', referralNo: '7733471', rate: 380, signed: 0, cancelled: 0, valid: 60 },
+  { name: 'דניאל פרץ', fileNo: '42388', referralNo: '7734205', rate: 450, signed: 0, cancelled: 0, dept: 'shikum', valid: 180 },
+  { name: 'רוני אבידן', fileNo: '42561', referralNo: '', rate: 420, signed: 3, cancelled: 0, dept: 'shikum', valid: 90 },
 ]
 const PREFIX = 'demo-'
 export const hasDemo = (d: Data) => d.patients.some((p) => p.id.startsWith(PREFIX))
@@ -19,7 +22,8 @@ export const hasDemo = (d: Data) => d.patients.some((p) => p.id.startsWith(PREFI
 /** מוסיף את המטופלים הבדויים לרשימה, ואת המפגשים שלהם לחודש שמוצג */
 export function addDemo(d: Data, month: string): Data {
   const now = Date.now()
-  const patients = DEMO.map(({ signed: _s, cancelled: _c, ...p }, i) => ({ ...p, id: `${PREFIX}${i + 1}`, addedAt: now + i }))
+  const iso = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  const patients = DEMO.map(({ signed: _s, cancelled: _c, valid, ...p }, i) => ({ ...p, id: `${PREFIX}${i + 1}`, addedAt: now + i, validUntil: iso(valid) }))
   const entries = Object.fromEntries(DEMO.flatMap((p, i) => (p.signed + p.cancelled ? [[`${PREFIX}${i + 1}`, { signed: p.signed, cancelled: p.cancelled }]] : [])))
   return { ...d, patients: [...d.patients, ...patients], months: { ...d.months, [month]: { ...(d.months[month] ?? {}), ...entries } } }
 }
