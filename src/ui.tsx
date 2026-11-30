@@ -122,6 +122,7 @@ export function Field({
   dirLtr,
   disabled,
   error,
+  invalid,
 }: {
   label: string
   hint?: string
@@ -134,8 +135,11 @@ export function Field({
   dirLtr?: boolean
   disabled?: boolean
   error?: string
+  /** מסגרת אדומה בלי הודעה מתחת, כשההסבר כבר מופיע מעל השדות */
+  invalid?: boolean
 }) {
   const [focus, setFocus] = useState(false)
+  const bad = !!error || !!invalid
   const id = useId()
   const described = [error && id + 'e', hint && id + 'h'].filter(Boolean).join(' ') || undefined
   return (
@@ -154,7 +158,7 @@ export function Field({
           onFocus={() => setFocus(true)}
           onBlur={() => setFocus(false)}
           dir={dirLtr ? 'ltr' : undefined}
-          aria-invalid={error ? true : undefined}
+          aria-invalid={bad || undefined}
           style={{
             flex: 1,
             minWidth: 0,
@@ -163,8 +167,8 @@ export function Field({
             borderRadius: 12,
             border: 'none',
             outline: 'none',
-            boxShadow: error
-              ? `inset 0 0 0 1px ${c.danger}${focus ? ', 0 0 0 4px rgba(196,50,31,0.12)' : ''}`
+            boxShadow: bad
+              ? `inset 0 0 0 1.5px ${c.danger}${focus ? ', 0 0 0 4px rgba(196,50,31,0.12)' : ''}`
               : focus ? `inset 0 0 0 1px ${c.primary}, 0 0 0 4px rgba(69,102,232,0.14)` : `inset 0 0 0 1px ${c.fieldLine}`,
             background: c.field,
             transition: `box-shadow 200ms ${EASE}, background 200ms ${EASE}`,

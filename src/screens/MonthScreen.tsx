@@ -3,7 +3,7 @@ import { useNewPatientShortcut } from './parts'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AlertCircle, AlertTriangle, ScanLine, Sparkles, Check, CheckCircle2, ChevronLeft, Search, FileOutput, FileSpreadsheet, FileStack, FileUp, Paperclip, Pencil, Percent, ReceiptText, UserPlus, X } from 'lucide-react'
 import type { Ctx } from '../App'
-import { Badge, Button, c, EASE, lift, Select, Stepper } from '../ui'
+import { Badge, Button, c, EASE, lift, Select, Sheet, Stepper } from '../ui'
 import { calc, DEPT_LABEL, ils, KIND_LABEL, missingOf, monthLabel, rateOf, refOf, setVatFrom, uid, updatePatient, vatOf, type Dept, type Entry, type Patient, type Scan } from '../model'
 import { makeThumb } from '../pdf'
 import { detectSignatures, SIG_VERSION } from '../detect'
@@ -12,7 +12,7 @@ import ScanSheet from './ScanSheet'
 import { Avatar, MonthSwitcher, PageBar } from './parts'
 import PatientForm from './PatientForm'
 import ReportSheet from './ReportSheet'
-import { Choice, DeptTag, ExpiryBadge } from './deptParts'
+import { DeptTag, ExpiryBadge } from './deptParts'
 import { daysLeft, fmtDate } from '../model'
 import Tour from './Tour'
 
@@ -165,19 +165,22 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries, scans, selecting])
 
-  // הפקת דיווח: לשני האגפים יחד, או לאגף אחד בלבד
+  // הפקת דיווח: קודם בוחרים אגף (או שניהם), ואז המטופלים המוכנים של האגף מסומנים ואפשר להוריד סימון
   const [deptPick, setDeptPick] = useState<'both' | Dept>('both')
+  const [askDept, setAskDept] = useState(false)
   const inDept = (id: string, d = deptPick) => d === 'both' || data.patients.find((x) => x.id === id)?.dept === d
   const canPick = (id: string) => canReport(id) && inDept(id)
   const pickable = eligible.filter((p) => inDept(p.id))
-  const pickDept = (d: 'both' | Dept) => {
+  const startSelect = (d: 'both' | Dept, only?: string[]) => {
     setDeptPick(d)
-    setPicked(new Set(eligible.map((p) => p.id).filter((id) => inDept(id, d))))
-  }
-  const startSelect = (only?: string[]) => {
-    setDeptPick('both')
-    setPicked(new Set(eligible.map((p) => p.id).filter((id) => !only || only.includes(id))))
+    setPicked(new Set(eligible.map((p) => p.id).filter((id) => inDept(id, d) && (!only || only.includes(id)))))
+    setAskDept(false)
     setSelecting(true)
+  }
+  // הפקה מחדש של טבלה קיימת: האגף נקבע לפי המטופלים שכבר דווחו
+  const reSelect = (ids: string[]) => {
+    const ds = new Set(ids.map((id) => data.patients.find((x) => x.id === id)?.dept))
+    startSelect(ds.size === 1 && [...ds][0] ? ([...ds][0] as Dept) : 'both', ids)
   }
   const toggle = (id: string) =>
     setPicked((s) => {
@@ -269,18 +272,36 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
   const readyList = shown.filter((p) => canReport(p.id))
   const needList = shown.filter((p) => !canReport(p.id))
 
-  const hint = deptPick === 'both' ? 'אפשר לסמן רק מטופלים עם מפגשים וסריקה מצורפת' : `מסומנים רק מטופלים של ${DEPT_LABEL[deptPick]}`
-  const count = (d: Dept) => eligible.filter((p) => p.dept === d).length
-  const deptChoices = [['both', 'שני האגפים'], ['shikum', `שיקום נכים (${count('shikum')})`], ['family', `משפחות שכולות (${count('family')})`]] as const
+  const deptName = deptPick === 'both' ? 'שני האגפים' : DEPT_LABEL[deptPick]
+  const pickedText = picked.size === 1 ? 'נבחר מטופל אחד' : `נבחרו ${picked.size} מטופלים`
   const selectActions = (
     <>
       <Button kind="primary" icon={<FileOutput size={18} />} disabled={!picked.size} onClick={() => setReporting(patients.filter((p) => picked.has(p.id)))}>
         הפקת הטבלה
       </Button>
-      <Button kind="ghost" icon={<X size={18} />} onClick={() => setSelecting(false)}>
+      <Button kind="secondary" onClick={() => setSelecting(false)}>
         ביטול
       </Button>
     </>
+  )
+  const readyIn = (d: 'both' | Dept) => eligible.filter((p) => inDept(p.id, d)).length
+  const deptSheet = askDept && (
+    <Sheet title="הפקת דיווח" icon={<FileOutput size={20} />} sub="לאיזה אגף מפיקים את הטבלה?" onClose={() => setAskDept(false)} footer={<Button kind="ghost" onClick={() => setAskDept(false)}>ביטול</Button>}>
+      <div role="list" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {(['both', 'shikum', 'family'] as const).map((d) => {
+          const n = readyIn(d)
+          return (
+            <button key={d} role="listitem" disabled={!n} onClick={() => startSelect(d)} className="row-btn" style={{ font: 'inherit', display: 'flex', alignItems: 'center', gap: 16, minHeight: 64, padding: '12px 16px', border: 'none', borderRadius: 14, background: c.sub, color: c.ink, textAlign: 'start', cursor: n ? 'pointer' : 'not-allowed', opacity: n ? 1 : 0.5 }}>
+              <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <span style={{ fontSize: 16, fontWeight: 600 }}>{d === 'both' ? 'שני האגפים' : DEPT_LABEL[d]}</span>
+                <span style={{ fontSize: 13, color: c.ink3 }}>{!n ? 'אין מטופלים מוכנים' : d === 'both' ? 'טבלה נפרדת לכל אגף' : n === 1 ? 'מטופל אחד מוכן' : `${n} מטופלים מוכנים`}</span>
+              </span>
+              {!!n && <ChevronLeft size={20} color={c.ink3} />}
+            </button>
+          )
+        })}
+      </div>
+    </Sheet>
   )
 
   const COLS = `${selecting ? '40px ' : ''}minmax(200px, 1fr) 120px 120px minmax(104px, 152px) 176px`
@@ -335,7 +356,7 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
                 {repChanged ? <span style={{ color: c.warn }}>. הנתונים השתנו מאז, וכדאי להפיק אותה מחדש.</span> : notIn > 0 ? <span style={{ color: c.warn }}>{`. ${notIn === 1 ? 'מטופל מוכן אחד לא נכלל' : `${notIn} מטופלים מוכנים לא נכללו`} בה.`}</span> : ''}
               </span>
               {eligible.length > 0 && (
-                <Button kind="ghost" icon={<FileOutput size={18} />} onClick={() => startSelect(rep.ids)} style={{ color: c.primary, fontWeight: 600, height: 36 }}>
+                <Button kind="ghost" icon={<FileOutput size={18} />} onClick={() => reSelect(rep.ids)} style={{ color: c.primary, fontWeight: 600, height: 36 }}>
                   {invoices.length > 1 ? 'הפקה מחדש של הטבלאות' : 'הפקה מחדש של הטבלה'}
                 </Button>
               )}
@@ -396,7 +417,7 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
         {busy ? 'קורא קבצים…' : 'ייבוא סריקות'}
       </Button>
       <span data-tour="report" style={{ display: 'flex', flex: wide ? undefined : 1 }}>
-      <Button kind="primary" icon={<FileOutput size={18} />} onClick={() => startSelect()} disabled={!eligible.length || selecting} title={!eligible.length ? 'אין עדיין מטופל עם מפגשים וסריקה' : undefined} style={{ flex: wide ? undefined : 1, height: h }}>
+      <Button kind="primary" icon={<FileOutput size={18} />} onClick={() => setAskDept(true)} disabled={!eligible.length || selecting} title={!eligible.length ? 'אין עדיין מטופל עם מפגשים וסריקה' : undefined} style={{ flex: wide ? undefined : 1, height: h }}>
         הפקת דיווח
       </Button>
       </span>
@@ -566,7 +587,7 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
       {/* נייד: פעולות הבחירה בפס תחתון */}
       {!wide && selecting && (
         <div style={{ position: 'fixed', insetInline: 0, bottom: 'calc(64px + env(safe-area-inset-bottom))', zIndex: 18, background: c.surface, borderTop: `1px solid ${c.line}`, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <span style={{ fontSize: 13, color: c.ink2 }}>{hint}</span>
+          <span style={{ fontSize: 14, fontWeight: 600 }}>{pickedText} <span style={{ fontWeight: 400, color: c.ink3 }}>{deptName}</span></span>
           <div style={{ display: 'flex', gap: 8 }}>{selectActions}</div>
         </div>
       )}
@@ -574,15 +595,11 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
       {/* פס פעולות צף בתחתית המסך בזמן הבחירה */}
       {wide && selecting && (
         <div style={{ position: 'fixed', insetInline: 0, bottom: 24, zIndex: 18, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
-          <div style={{ pointerEvents: 'auto', background: c.surface, border: `1px solid ${c.line}`, borderRadius: 16, boxShadow: '0 12px 32px rgba(16,22,34,0.18)', padding: '12px 12px 12px 16px', paddingInlineStart: 24, display: 'flex', alignItems: 'center', gap: 24, animation: `rise 320ms ${EASE}` }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <span style={{ fontSize: 16, fontWeight: 600 }}>{picked.size === 1 ? 'נבחר מטופל אחד' : `נבחרו ${picked.size} מטופלים`}</span>
-              <span style={{ fontSize: 13, color: c.ink2 }}>{hint}</span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <span style={{ fontSize: 12, fontWeight: 600, color: c.ink3 }}>הדיווח הזה עבור</span>
-              <Choice label="הדיווח הזה עבור" value={deptPick} onChange={pickDept} options={deptChoices} disabled={deptChoices.filter(([d]) => d !== 'both' && !eligible.some((p) => inDept(p.id, d))).map(([d]) => d)} />
-            </div>
+          <div style={{ pointerEvents: 'auto', background: c.surface, border: `1px solid ${c.line}`, borderRadius: 16, boxShadow: '0 12px 32px rgba(16,22,34,0.18)', padding: 12, paddingInlineStart: 24, display: 'flex', alignItems: 'center', gap: 24, animation: `rise 320ms ${EASE}` }}>
+            <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: 16, fontWeight: 600 }}>{pickedText}</span>
+              <span style={{ fontSize: 14, color: c.ink3 }}>{deptName}</span>
+            </span>
             <div style={{ display: 'flex', gap: 8 }}>{selectActions}</div>
           </div>
         </div>
@@ -594,6 +611,7 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
       {addForm}
       {importForm}
       {fixForm}
+      {deptSheet}
       {assigning && (
         <AssignSheet
           scans={unassigned}
@@ -728,7 +746,8 @@ function Row({
   const ready = has && !!scan && !missing.length
   const dim = select && !select.can
   const expired = !!p.validUntil && daysLeft(p.validUntil) < 0
-  const need = missing.length ? `חסר: ${missing.join(', ')}` : ready ? null : has ? 'חסרה סריקה של הטופס החתום' : scan ? 'לא הוזנו מפגשים החודש' : 'לא הוזנו מפגשים ואין סריקה'
+  // סריקה חסרה לא מסומנת בשורה: הכפתור ״צירוף סריקה״ כבר מראה את זה
+  const need = missing.length ? `חסר: ${missing.join(', ')}` : has ? null : 'לא הוזנו מפגשים החודש'
   const meta = `תיק ${p.fileNo} · הפנייה ${refOf(p, e)} · ${ils(rateOf(p, e))} למפגש`
 
   const who = (
@@ -738,7 +757,7 @@ function Row({
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span style={{ fontWeight: 600, fontSize: 16 }}>{p.name}</span>
           <DeptTag dept={p.dept} />
-          <ExpiryBadge iso={p.validUntil} />
+          {!expired && <ExpiryBadge iso={p.validUntil} />}
           {ready && report && (report.has ? (
             <Badge tone="ok">
               <CheckCircle2 size={14} /> בטבלה מ-{new Date(report.at).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })}
@@ -748,7 +767,17 @@ function Row({
           ))}
           {report?.has && !ready && <Badge tone="muted">היה בטבלה</Badge>}
         </div>
-        {need ? (
+        {expired ? (
+          <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, color: c.danger, fontWeight: 500 }}>
+            <AlertCircle size={14} style={{ flex: '0 0 14px' }} />
+            ההפנייה פגה ב-{fmtDate(p.validUntil!)}
+            {!select && (
+              <button onClick={onFix} style={{ border: 'none', background: 'transparent', padding: '0 4px', font: 'inherit', fontSize: 13, fontWeight: 600, color: c.primary, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                עדכון ההפנייה
+              </button>
+            )}
+          </span>
+        ) : need ? (
           <span title={meta} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, color: c.warn, fontWeight: 500 }}>
             <AlertCircle size={14} style={{ flex: '0 0 14px' }} />
             {need}
@@ -760,17 +789,6 @@ function Row({
           </span>
         ) : (
           <span style={{ fontSize: 13, color: c.ink3, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={meta}>{meta}</span>
-        )}
-        {expired && (
-          <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, color: c.danger, fontWeight: 500, flexWrap: 'wrap' }}>
-            <AlertCircle size={14} style={{ flex: '0 0 14px' }} />
-            פגה ב-{fmtDate(p.validUntil!)}. צריך לבקש הפנייה חדשה
-            {!select && (
-              <button onClick={onFix} style={{ border: 'none', background: 'transparent', padding: '0 4px', font: 'inherit', fontSize: 13, fontWeight: 600, color: c.primary, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3 }}>
-                עדכון ההפנייה
-              </button>
-            )}
-          </span>
         )}
       </div>
     </div>
@@ -827,7 +845,7 @@ function Row({
       </button>
     )
 
-  const box = select && <Check4 checked={select.on} disabled={!select.can} label={select.can ? `הכללת ${p.name} בטבלה` : `${p.name}: ${need ?? 'שייך לאגף אחר'}`} onChange={select.toggle} />
+  const box = select && <Check4 checked={select.on} disabled={!select.can} label={select.can ? `הכללת ${p.name} בטבלה` : `${p.name}: ${need ?? (scan ? 'שייך לאגף אחר' : 'אין סריקה מצורפת')}`} onChange={select.toggle} />
 
   const look: CSSProperties = {
     opacity: dim ? 0.45 : 1,

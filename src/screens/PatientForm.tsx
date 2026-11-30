@@ -35,6 +35,10 @@ export default function PatientForm({
 
   // An existing patient (e.g. imported with gaps) shows what's missing right away; a new one only after a save attempt.
   const show = tried || !!patient
+  // הפנייה שפגה: מספר ההפנייה והתוקף במסגרת אדומה עד שמעדכנים אותם
+  const wasExpired = !!patient?.validUntil && daysLeft(patient.validUntil) < 0
+  const dateBad = wasExpired && (!validUntil || daysLeft(validUntil) < 0)
+  const refBad = wasExpired && referralNo.trim() === patient!.referralNo
   const err = (bad: boolean, msg: string) => (show && bad ? msg : undefined)
 
   const submit = () => {
@@ -72,11 +76,11 @@ export default function PatientForm({
         }}
         style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
-        {patient?.validUntil && daysLeft(patient.validUntil) < 0 && (
+        {(dateBad || refBad) && (
           <div role="note" style={{ display: 'flex', gap: 8, padding: '12px 16px', background: c.dangerBg, color: c.danger, borderRadius: 8, fontSize: 14, lineHeight: 1.5 }}>
             <CircleAlert size={16} style={{ flex: '0 0 16px', marginTop: 2 }} />
             <span>
-              <b style={{ fontWeight: 600 }}>ההפנייה פגה ב-{fmtDate(patient.validUntil)}.</b> מעדכנים מספר ותוקף חדשים.
+              <b style={{ fontWeight: 600 }}>ההפנייה פגה ב-{fmtDate(patient!.validUntil!)}.</b> מעדכנים מספר ותוקף חדשים.
             </span>
           </div>
         )}
@@ -101,11 +105,11 @@ export default function PatientForm({
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16 }}>
           <Field label="מספר תיק" value={fileNo} onChange={(v) => setFileNo(digits(v))} inputMode="numeric" dirLtr error={dup ? `המספר כבר שייך ל${dup.name}${dup.archived ? ' (בארכיון)' : ''}` : err(!fileNo.trim(), 'חסר מספר תיק')} />
-          <Field label="מספר הפנייה" value={referralNo} onChange={(v) => setReferralNo(digits(v))} inputMode="numeric" dirLtr hint="מתעדכן כשמגיעה התחייבות חדשה" error={err(!referralNo.trim(), 'חסר מספר הפנייה')} />
+          <Field label="סכום למפגש, לפני מע״מ" value={rate} onChange={(v) => setRate(v.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1'))} inputMode="decimal" suffix="₪" dirLtr hint="כפי שמודפס בעמודת ״סכום לתשלום״ בטופס" error={err(!(rateNum > 0), 'חסר סכום למפגש')} />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16 }}>
-          <Field label="ההפנייה בתוקף עד" type="date" value={validUntil} onChange={setValidUntil} dirLtr hint="התראה 10 ימים לפני שפגה" />
-          <Field label="סכום למפגש, לפני מע״מ" value={rate} onChange={(v) => setRate(v.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1'))} inputMode="decimal" suffix="₪" dirLtr hint="כפי שמודפס בעמודת ״סכום לתשלום״ בטופס" error={err(!(rateNum > 0), 'חסר סכום למפגש')} />
+          <Field label="מספר הפנייה" value={referralNo} onChange={(v) => setReferralNo(digits(v))} inputMode="numeric" dirLtr hint="מתעדכן כשמגיעה התחייבות חדשה" error={err(!referralNo.trim(), 'חסר מספר הפנייה')} invalid={refBad} />
+          <Field label="ההפנייה בתוקף עד" type="date" value={validUntil} onChange={setValidUntil} dirLtr invalid={dateBad} hint="התראה 10 ימים לפני שפגה" />
         </div>
         {changed && (
           <div style={{ display: 'flex', gap: 8, padding: '12px 16px', background: c.sub, borderRadius: 8, fontSize: 14, color: c.ink2, lineHeight: 1.5 }}>
