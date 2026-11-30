@@ -2,8 +2,8 @@ import { readSheet } from 'read-excel-file/browser'
 import writeXlsxFile from 'write-excel-file/browser'
 import type { Dept, Patient } from './model'
 
-export type Field = 'name' | 'fileNo' | 'referralNo' | 'rate' | 'dept'
-export const FIELD_LABEL: Record<Field, string> = { name: 'שם המטופל', fileNo: 'מספר תיק', referralNo: 'מספר הפנייה', rate: 'סכום למפגש', dept: 'אגף' }
+export type Field = 'name' | 'fileNo' | 'referralNo' | 'rate' | 'dept' | 'valid'
+export const FIELD_LABEL: Record<Field, string> = { name: 'שם המטופל', fileNo: 'מספר תיק', referralNo: 'מספר הפנייה', rate: 'סכום למפגש', dept: 'אגף', valid: 'בתוקף עד' }
 // עמודות חובה בקובץ. עמודת האגף לא חובה: אפשר לבחור אגף לכולם בזמן הייבוא
 const FIELDS: Field[] = ['name', 'fileNo', 'referralNo', 'rate']
 
@@ -11,6 +11,22 @@ const FIELDS: Field[] = ['name', 'fileNo', 'referralNo', 'rate']
 export function deptOf(v: string): Dept | undefined {
   if (/שיקום|נכים|נכה/.test(v)) return 'shikum'
   if (/משפחות|שכול|הנצחה/.test(v)) return 'family'
+}
+
+/** תאריך מהקובץ: 28.6.2027, 28/6/2027, 2027-06-28 או מספר תאריך של אקסל. מחזיר yyyy-mm-dd */
+export function dateOf(v: string): string | undefined {
+  const t = v.trim()
+  if (!t) return
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const ok = (y: number, m: number, d: number) => (y > 1900 && m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${pad(m)}-${pad(d)}` : undefined)
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)
+  if (m) return ok(+m[1], +m[2], +m[3])
+  m = t.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/)
+  if (m) return ok(+m[3] < 100 ? 2000 + +m[3] : +m[3], +m[2], +m[1])
+  if (/^\d{5}$/.test(t)) {
+    const d = new Date(Date.UTC(1899, 11, 30) + +t * 86400000)
+    return ok(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate())
+  }
 }
 
 export type ImportRow = {
@@ -25,6 +41,8 @@ export type ImportRow = {
   missing: string[] // פרטים שחסרים ויושלמו אחר כך
   dept?: Dept // האגף מהקובץ, אם יש עמודה כזו וזוהה בה אגף
   deptText: string
+  validUntil?: string // תוקף ההפנייה, אם יש עמודה כזו
+  validText: string
 }
 export type ImportResult = { ok: true; rows: ImportRow[]; hasDept: boolean } | { ok: false; error: string }
 
@@ -33,6 +51,7 @@ function fieldOf(h: string): Field | undefined {
   const t = h.replace(/["'״׳.\s_-]/g, '')
   if (!t) return
   if (t.includes('אגף')) return 'dept'
+  if (t.includes('תוקף')) return 'valid'
   if (t.includes('תיק')) return 'fileNo'
   if (t.includes('הפני') || t.includes('התחייבות')) return 'referralNo'
   if (/סכום|תעריף|מחיר|למפגש|לטיפול/.test(t)) return 'rate'
@@ -105,6 +124,7 @@ export async function readPatientsFile(f: File, existing: Patient[]): Promise<Im
   grid.slice(head + 1).forEach((r, i) => {
     const get = (k: Field) => r[cols[k]!] ?? ''
     const deptText = cols.dept === undefined ? '' : get('dept')
+    const validText = cols.valid === undefined ? '' : get('valid')
     const name = get('name'), fileNo = get('fileNo'), referralNo = get('referralNo'), rateText = get('rate')
     if (!name && !fileNo && !referralNo && !rateText) return // שורה ריקה
     // סכום שאינו מספר (למשל ״שלוש מאות״) נחשב חסר, ומשלימים אותו אחר כך בטופס המטופל
@@ -119,7 +139,7 @@ export async function readPatientsFile(f: File, existing: Patient[]): Promise<Im
     else if (fileNo && known.has(fileNo)) (problem = 'כבר ברשימת המטופלים'), (dup = true)
     else if (fileNo && seen.has(fileNo)) (problem = 'מופיע פעמיים בקובץ'), (dup = true)
     if (fileNo) seen.add(fileNo)
-    rows.push({ line: head + i + 2, name, fileNo, referralNo, rate, rateText: numeric ? rateText : '', problem, dup, missing, dept: deptOf(deptText), deptText })
+    rows.push({ line: head + i + 2, name, fileNo, referralNo, rate, rateText: numeric ? rateText : '', problem, dup, missing, dept: deptOf(deptText), deptText, validUntil: dateOf(validText), validText })
   })
   if (!rows.length) return { ok: false, error: 'הקובץ לא כולל מטופלים מתחת לשורת הכותרות.' }
   return { ok: true, rows, hasDept: cols.dept !== undefined }
@@ -128,11 +148,11 @@ export async function readPatientsFile(f: File, existing: Patient[]): Promise<Im
 /** תבנית אקסל ריקה עם העמודות שהכלי מזהה */
 export async function templateFile() {
   const bold = { fontWeight: 'bold' as const, backgroundColor: '#F0F2F5' }
-  const heads = [...FIELDS.map((k) => (k === 'rate' ? 'סכום למפגש, לפני מע״מ' : FIELD_LABEL[k])), 'אגף (שיקום נכים או משפחות שכולות)']
+  const heads = [...FIELDS.map((k) => (k === 'rate' ? 'סכום למפגש, לפני מע״מ' : FIELD_LABEL[k])), 'ההפנייה בתוקף עד', 'אגף (שיקום נכים או משפחות שכולות)']
   const blob = await writeXlsxFile([heads.map((value) => ({ value, ...bold }))], {
     sheet: 'מטופלים',
     rightToLeft: true,
-    columns: [{ width: 24 }, { width: 14 }, { width: 14 }, { width: 22 }, { width: 34 }],
+    columns: [{ width: 24 }, { width: 14 }, { width: 14 }, { width: 22 }, { width: 18 }, { width: 34 }],
   }).toBlob()
   return new File([blob], 'תבנית_רשימת_מטופלים.xlsx', { type: blob.type })
 }

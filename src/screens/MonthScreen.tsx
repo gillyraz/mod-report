@@ -293,18 +293,22 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
     </>
   )
   const readyIn = (d: 'both' | Dept) => eligible.filter((p) => inDept(p.id, d)).length
+  // רק אגפים שיש בהם מטופלים מוכנים. ״שני האגפים״ רק כשבשניהם יש. אגף יחיד: מדלגים על השאלה
+  const deptOpts = (['shikum', 'family'] as const).filter((d) => readyIn(d) > 0)
+  const pickOpts: ('both' | Dept)[] = deptOpts.length === 2 ? ['both', ...deptOpts] : deptOpts
+  const askOrStart = () => (deptOpts.length === 1 ? startSelect(deptOpts[0]) : setAskDept(true))
   const deptSheet = askDept && (
     <Sheet title="הפקת דיווח" icon={<FileOutput size={20} />} sub="לאיזה אגף מפיקים את הטבלה?" light onClose={() => setAskDept(false)} footer={<Button kind="secondary" onClick={() => setAskDept(false)} style={{ marginInlineStart: 'auto' }}>ביטול</Button>}>
       <div role="list" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {(['both', 'shikum', 'family'] as const).map((d) => {
+        {pickOpts.map((d) => {
           const n = readyIn(d)
           return (
-            <button key={d} role="listitem" disabled={!n} onClick={() => startSelect(d)} className="row-btn" style={{ font: 'inherit', display: 'flex', alignItems: 'center', gap: 16, minHeight: 64, padding: '12px 16px', border: 'none', borderRadius: 14, background: c.sub, color: c.ink, textAlign: 'start', cursor: n ? 'pointer' : 'not-allowed', opacity: n ? 1 : 0.5 }}>
+            <button key={d} role="listitem" onClick={() => startSelect(d)} className="row-btn" style={{ font: 'inherit', display: 'flex', alignItems: 'center', gap: 16, minHeight: 64, padding: '12px 16px', border: 'none', borderRadius: 14, background: c.sub, color: c.ink, textAlign: 'start', cursor: 'pointer' }}>
               <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <span style={{ fontSize: 16, fontWeight: 600 }}>{d === 'both' ? 'שני האגפים' : DEPT_LABEL[d]}</span>
-                <span style={{ fontSize: 13, color: c.ink3 }}>{!n ? 'אין מטופלים מוכנים' : d === 'both' ? 'טבלה נפרדת לכל אגף' : n === 1 ? 'מטופל אחד מוכן' : `${n} מטופלים מוכנים`}</span>
+                <span style={{ fontSize: 13, color: c.ink3 }}>{d === 'both' ? 'טבלה נפרדת לכל אגף' : n === 1 ? 'מטופל אחד מוכן' : `${n} מטופלים מוכנים`}</span>
               </span>
-              {!!n && <ChevronLeft size={20} color={c.ink3} />}
+              <ChevronLeft size={20} color={c.ink3} />
             </button>
           )
         })}
@@ -425,7 +429,7 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
         {busy ? 'קורא קבצים…' : 'ייבוא סריקות'}
       </Button>
       <span data-tour="report" style={{ display: 'flex', flex: wide ? undefined : 1 }}>
-      <Button kind="primary" icon={<FileOutput size={18} />} onClick={() => setAskDept(true)} disabled={!eligible.length || selecting} title={!eligible.length ? 'אין עדיין מטופל עם מפגשים וסריקה' : undefined} style={{ flex: wide ? undefined : 1, height: h }}>
+      <Button kind="primary" icon={<FileOutput size={18} />} onClick={askOrStart} disabled={!eligible.length || selecting} title={!eligible.length ? 'אין עדיין מטופל עם מפגשים וסריקה' : undefined} style={{ flex: wide ? undefined : 1, height: h }}>
         הפקת דיווח
       </Button>
       </span>

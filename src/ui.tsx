@@ -296,7 +296,10 @@ export function Sheet({ title, sub, icon, onClose, children, footer, wide, tone,
           </div>
           {!light && <Button kind="ghost" title="סגירה" icon={<X size={24} strokeWidth={1.75} />} onClick={onClose} style={{ width: 48, height: 48, borderRadius: 12, color: c.ink2, alignSelf: 'center' }} />}
         </div>
-        <div style={{ padding: `16px ${px}px ${footer ? 16 : px}px`, flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column', gap: 16 }}>{children}</div>
+        <div style={{ padding: `16px ${px}px ${footer ? 16 : px}px`, flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
+          {/* עטיפה פנימית: ילדי הטור לא מתכווצים, כך שתוכן ארוך נגלל במקום להיחתך */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>{children}</div>
+        </div>
         {footer && <div style={{ padding: `8px ${px}px ${px}px`, paddingBottom: `max(${px}px, env(safe-area-inset-bottom))`, display: 'flex', gap: 8, justifyContent: 'flex-start', flexWrap: 'wrap' }}>{footer}</div>}
       </div>
     </div>
