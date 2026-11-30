@@ -156,7 +156,7 @@ export default function ImportSheet({ ctx, onClose, onDone }: { ctx: Ctx; onClos
                 onChange={setDeptMode}
                 error={tried && !deptMode}
                 disabled={hasDept ? ['shikum', 'family', 'later'] : ['file']}
-                options={[['file', 'לפי עמודת האגף'], ['shikum', 'כולם לשיקום נכים'], ['family', 'כולם למשפחות שכולות'], ['later', 'אחר כך, לכל מטופל']]}
+                options={[['file', 'לפי הקובץ'], ['shikum', 'כולם לשיקום נכים'], ['family', 'כולם למשפחות שכולות'], ['later', 'אחר כך, לכל מטופל']]}
               />
               {tried && !deptMode ? (
                 <span role="alert" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500, color: c.danger }}>
