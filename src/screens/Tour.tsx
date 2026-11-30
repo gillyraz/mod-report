@@ -108,7 +108,7 @@ function Collapsed({ onOpen, onHide }: { onOpen: () => void; onHide: () => void 
         </span>
       </button>
       <span aria-hidden style={{ width: 1, height: 28, background: c.line }} />
-      <Button kind="ghost" icon={<X size={18} />} onClick={onHide} title="לא להציג את ההסבר שוב" style={{ width: 40, height: 40, color: c.ink3 }} />
+      <Button kind="ghost" icon={<X size={18} />} onClick={onHide} title="לא להציג את ההסבר שוב" style={{ width: 40, height: 40, color: c.ink2 }} />
     </div>
   )
 }

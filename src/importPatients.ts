@@ -1,10 +1,17 @@
 import { readSheet } from 'read-excel-file/browser'
 import writeXlsxFile from 'write-excel-file/browser'
-import type { Patient } from './model'
+import type { Dept, Patient } from './model'
 
-export type Field = 'name' | 'fileNo' | 'referralNo' | 'rate'
-export const FIELD_LABEL: Record<Field, string> = { name: 'שם המטופל', fileNo: 'מספר תיק', referralNo: 'מספר הפנייה', rate: 'סכום למפגש' }
+export type Field = 'name' | 'fileNo' | 'referralNo' | 'rate' | 'dept'
+export const FIELD_LABEL: Record<Field, string> = { name: 'שם המטופל', fileNo: 'מספר תיק', referralNo: 'מספר הפנייה', rate: 'סכום למפגש', dept: 'אגף' }
+// עמודות חובה בקובץ. עמודת האגף לא חובה: אפשר לבחור אגף לכולם בזמן הייבוא
 const FIELDS: Field[] = ['name', 'fileNo', 'referralNo', 'rate']
+
+/** ערך בעמודת האגף: מזהה לפי מילה, למשל ״שיקום״ או ״משפחות״ */
+export function deptOf(v: string): Dept | undefined {
+  if (/שיקום|נכים|נכה/.test(v)) return 'shikum'
+  if (/משפחות|שכול|הנצחה/.test(v)) return 'family'
+}
 
 export type ImportRow = {
   line: number // מספר השורה בקובץ, כפי שהוא מופיע באקסל
@@ -16,13 +23,16 @@ export type ImportRow = {
   problem?: string // למה השורה לא תיכנס
   dup?: boolean
   missing: string[] // פרטים שחסרים ויושלמו אחר כך
+  dept?: Dept // האגף מהקובץ, אם יש עמודה כזו וזוהה בה אגף
+  deptText: string
 }
-export type ImportResult = { ok: true; rows: ImportRow[] } | { ok: false; error: string }
+export type ImportResult = { ok: true; rows: ImportRow[]; hasDept: boolean } | { ok: false; error: string }
 
 /** מזהה עמודה לפי הכותרת שלה, גם אם הניסוח קצת שונה */
 function fieldOf(h: string): Field | undefined {
   const t = h.replace(/["'״׳.\s_-]/g, '')
   if (!t) return
+  if (t.includes('אגף')) return 'dept'
   if (t.includes('תיק')) return 'fileNo'
   if (t.includes('הפני') || t.includes('התחייבות')) return 'referralNo'
   if (/סכום|תעריף|מחיר|למפגש|לטיפול/.test(t)) return 'rate'
@@ -94,6 +104,7 @@ export async function readPatientsFile(f: File, existing: Patient[]): Promise<Im
   const rows: ImportRow[] = []
   grid.slice(head + 1).forEach((r, i) => {
     const get = (k: Field) => r[cols[k]!] ?? ''
+    const deptText = cols.dept === undefined ? '' : get('dept')
     const name = get('name'), fileNo = get('fileNo'), referralNo = get('referralNo'), rateText = get('rate')
     if (!name && !fileNo && !referralNo && !rateText) return // שורה ריקה
     // סכום שאינו מספר (למשל ״שלוש מאות״) נחשב חסר, ומשלימים אותו אחר כך בטופס המטופל
@@ -108,19 +119,20 @@ export async function readPatientsFile(f: File, existing: Patient[]): Promise<Im
     else if (fileNo && known.has(fileNo)) (problem = 'כבר ברשימת המטופלים'), (dup = true)
     else if (fileNo && seen.has(fileNo)) (problem = 'מופיע פעמיים בקובץ'), (dup = true)
     if (fileNo) seen.add(fileNo)
-    rows.push({ line: head + i + 2, name, fileNo, referralNo, rate, rateText: numeric ? rateText : '', problem, dup, missing })
+    rows.push({ line: head + i + 2, name, fileNo, referralNo, rate, rateText: numeric ? rateText : '', problem, dup, missing, dept: deptOf(deptText), deptText })
   })
   if (!rows.length) return { ok: false, error: 'הקובץ לא כולל מטופלים מתחת לשורת הכותרות.' }
-  return { ok: true, rows }
+  return { ok: true, rows, hasDept: cols.dept !== undefined }
 }
 
 /** תבנית אקסל ריקה עם העמודות שהכלי מזהה */
 export async function templateFile() {
   const bold = { fontWeight: 'bold' as const, backgroundColor: '#F0F2F5' }
-  const blob = await writeXlsxFile([FIELDS.map((k) => ({ value: k === 'rate' ? 'סכום למפגש, לפני מע״מ' : FIELD_LABEL[k], ...bold }))], {
+  const heads = [...FIELDS.map((k) => (k === 'rate' ? 'סכום למפגש, לפני מע״מ' : FIELD_LABEL[k])), 'אגף (שיקום נכים או משפחות שכולות)']
+  const blob = await writeXlsxFile([heads.map((value) => ({ value, ...bold }))], {
     sheet: 'מטופלים',
     rightToLeft: true,
-    columns: [{ width: 24 }, { width: 14 }, { width: 14 }, { width: 22 }],
+    columns: [{ width: 24 }, { width: 14 }, { width: 14 }, { width: 22 }, { width: 34 }],
   }).toBlob()
   return new File([blob], 'תבנית_רשימת_מטופלים.xlsx', { type: blob.type })
 }

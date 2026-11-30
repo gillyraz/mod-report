@@ -122,6 +122,7 @@ export function Field({
   dirLtr,
   disabled,
   error,
+  invalid,
 }: {
   label: string
   hint?: string
@@ -134,8 +135,11 @@ export function Field({
   dirLtr?: boolean
   disabled?: boolean
   error?: string
+  /** מסגרת אדומה בלי הודעה מתחת, כשההסבר כבר מופיע מעל השדות */
+  invalid?: boolean
 }) {
   const [focus, setFocus] = useState(false)
+  const bad = !!error || !!invalid
   const id = useId()
   const described = [error && id + 'e', hint && id + 'h'].filter(Boolean).join(' ') || undefined
   return (
@@ -154,7 +158,7 @@ export function Field({
           onFocus={() => setFocus(true)}
           onBlur={() => setFocus(false)}
           dir={dirLtr ? 'ltr' : undefined}
-          aria-invalid={error ? true : undefined}
+          aria-invalid={bad || undefined}
           style={{
             flex: 1,
             minWidth: 0,
@@ -163,8 +167,8 @@ export function Field({
             borderRadius: 12,
             border: 'none',
             outline: 'none',
-            boxShadow: error
-              ? `inset 0 0 0 1px ${c.danger}${focus ? ', 0 0 0 4px rgba(196,50,31,0.12)' : ''}`
+            boxShadow: bad
+              ? `inset 0 0 0 1.5px ${c.danger}${focus ? ', 0 0 0 4px rgba(196,50,31,0.12)' : ''}`
               : focus ? `inset 0 0 0 1px ${c.primary}, 0 0 0 4px rgba(69,102,232,0.14)` : `inset 0 0 0 1px ${c.fieldLine}`,
             background: c.field,
             transition: `box-shadow 200ms ${EASE}, background 200ms ${EASE}`,
@@ -227,17 +231,17 @@ export function Stepper({ value, onChange, label, hideLabel }: { value: number; 
   )
 }
 
-export function Badge({ tone, children }: { tone: 'ok' | 'warn' | 'muted'; children: ReactNode }) {
-  const t = { ok: [c.okBg, c.ok], warn: [c.warnBg, c.warn], muted: [c.sub, c.ink2] }[tone]
+export function Badge({ tone, children, title }: { tone: 'ok' | 'warn' | 'muted' | 'danger'; children: ReactNode; title?: string }) {
+  const t = { ok: [c.okBg, c.ok], warn: [c.warnBg, c.warn], muted: [c.sub, c.ink2], danger: [c.dangerBg, c.danger] }[tone]
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 24, padding: '0 8px', borderRadius: 999, background: t[0], color: t[1], fontSize: 13, fontWeight: 500, whiteSpace: 'nowrap' }}>
+    <span title={title} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 24, padding: '0 8px', borderRadius: 999, background: t[0], color: t[1], fontSize: 13, fontWeight: 500, whiteSpace: 'nowrap' }}>
       {children}
     </span>
   )
 }
 
 /** חלון: בדסקטופ במרכז, בנייד כגיליון מלמטה. נסגר רק מהכפתורים שלו */
-export function Sheet({ title, sub, icon, onClose, children, footer, wide, tone }: { title: string; sub?: ReactNode; icon?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; tone?: 'danger' }) {
+export function Sheet({ title, sub, icon, onClose, children, footer, wide, tone, light }: { title: string; sub?: ReactNode; icon?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; tone?: 'danger'; /** חלון בחירה קצר: בלי X, נסגר גם בלחיצה מחוץ לחלון */ light?: boolean }) {
   const desk = useWide(700)
   // המסך שמאחורי החלון לא נגלל כל עוד החלון פתוח
   useEffect(() => {
@@ -251,12 +255,20 @@ export function Sheet({ title, sub, icon, onClose, children, footer, wide, tone 
       document.body.style.paddingInlineEnd = ''
     }
   }, [])
+  // חלון בחירה קצר נסגר גם ב-Esc
+  useEffect(() => {
+    if (!light) return
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [light, onClose])
   const px = desk ? 28 : 20
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={title}
+      onClick={light ? (e) => e.target === e.currentTarget && onClose() : undefined}
       style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.28)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', display: 'flex', alignItems: desk ? 'center' : 'flex-end', justifyContent: 'center', zIndex: 50, animation: `fade 240ms ${EASE}` }}
     >
       <div
@@ -272,17 +284,17 @@ export function Sheet({ title, sub, icon, onClose, children, footer, wide, tone 
           boxShadow: '0 24px 64px -12px rgba(15,23,42,0.35)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, padding: `${px}px ${px}px 8px` }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: `${px}px ${px}px 8px` }}>
           {icon && (
-            <span aria-hidden style={{ flex: '0 0 44px', height: 44, borderRadius: 14, background: tone === 'danger' ? c.dangerBg : c.primarySoft, color: tone === 'danger' ? c.danger : c.primary, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <span aria-hidden style={{ flex: '0 0 48px', height: 48, borderRadius: 14, background: tone === 'danger' ? c.dangerBg : c.primarySoft, color: tone === 'danger' ? c.danger : c.primary, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               {icon}
             </span>
           )}
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4, paddingTop: icon ? 0 : 4 }}>
-            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600, letterSpacing: -0.2 }}>{title}</h2>
-            {sub && <p style={{ margin: 0, fontSize: 14, color: c.ink3, lineHeight: 1.5 }}>{sub}</p>}
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <h2 style={{ margin: 0, fontSize: 20, lineHeight: '24px', fontWeight: 600, letterSpacing: -0.2 }}>{title}</h2>
+            {sub && <p style={{ margin: 0, fontSize: 14, color: c.ink3, lineHeight: '20px' }}>{sub}</p>}
           </div>
-          <Button kind="ghost" title="סגירה" icon={<X size={18} />} onClick={onClose} style={{ width: 36, height: 36, borderRadius: 10, background: c.sub, color: c.ink3 }} />
+          {!light && <Button kind="ghost" title="סגירה" icon={<X size={24} strokeWidth={1.75} />} onClick={onClose} style={{ width: 48, height: 48, borderRadius: 12, color: c.ink2, alignSelf: 'center' }} />}
         </div>
         <div style={{ padding: `16px ${px}px ${footer ? 16 : px}px`, flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column', gap: 16 }}>{children}</div>
         {footer && <div style={{ padding: `8px ${px}px ${px}px`, paddingBottom: `max(${px}px, env(safe-area-inset-bottom))`, display: 'flex', gap: 8, justifyContent: 'flex-start', flexWrap: 'wrap' }}>{footer}</div>}

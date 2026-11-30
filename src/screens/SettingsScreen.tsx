@@ -154,7 +154,7 @@ export default function SettingsScreen({ ctx }: { ctx: Ctx }) {
                 <Button kind="primary" onClick={() => apply(pending)}>
                   החלפת המידע במידע מהקובץ
                 </Button>
-                <Button kind="ghost" onClick={() => setPending(null)}>
+                <Button kind="secondary" onClick={() => setPending(null)}>
                   ביטול
                 </Button>
               </>
@@ -191,7 +191,7 @@ export default function SettingsScreen({ ctx }: { ctx: Ctx }) {
                 <Button kind="primary" onClick={() => restoreBytes(askPw, backupPw)}>
                   פתיחת הגיבוי
                 </Button>
-                <Button kind="ghost" onClick={() => (setAskPw(null), setBackupPw(''), setBackupErr(undefined))}>
+                <Button kind="secondary" onClick={() => (setAskPw(null), setBackupPw(''), setBackupErr(undefined))}>
                   ביטול
                 </Button>
               </>
@@ -237,7 +237,7 @@ export default function SettingsScreen({ ctx }: { ctx: Ctx }) {
                   >
                     מחיקת כל המידע
                   </Button>
-                  <Button kind="ghost" onClick={() => setConfirmWipe(false)}>
+                  <Button kind="secondary" onClick={() => setConfirmWipe(false)}>
                     ביטול
                   </Button>
                 </>
@@ -330,7 +330,7 @@ function ChangePassword({ toast }: { toast: (t: string) => void }) {
           {err && <span role="alert" style={{ color: c.danger, fontSize: 14 }}>{err}</span>}
           <div style={{ display: 'flex', gap: 8 }}>
             <Button kind="primary" type="submit" disabled={busy}>{busy ? 'מצפין מחדש…' : 'שמירת הסיסמה החדשה'}</Button>
-            <Button kind="ghost" onClick={close}>ביטול</Button>
+            <Button kind="secondary" onClick={close}>ביטול</Button>
           </div>
         </form>
       )}
