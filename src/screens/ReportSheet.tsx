@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, ChevronLeft, CircleAlert, Download, FileOutput, FileText, Folder, Share2, Table2 } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronLeft, CircleAlert, Download, FileOutput, FileText, Folder, Share2, Table2 } from 'lucide-react'
 import type { Ctx } from '../App'
 import { Button, c, Sheet } from '../ui'
 import { calc, DEPT_LABEL, fmtDate, ils, KIND_LABEL, monthLabel, refOf, safeName, todayIso, vatOf, type Dept, type Invoice, type InvoiceKind, type Patient } from '../model'
@@ -17,12 +17,10 @@ const MAX = 20
 export default function ReportSheet({ ctx, list, onClose, onDone }: { ctx: Ctx; list: Patient[]; onClose: () => void; onDone: () => void }) {
   const { month, data, setData } = ctx
   const prev = data.invoices?.[month] ?? []
-  // סוג החשבונית: כמו בפעם הקודמת שנשמרה טבלה, אחרת צריך לבחור
-  const lastKind = prev[0]?.kind ?? Object.values(data.invoices ?? {}).flat().sort((a, b) => b.at - a.at)[0]?.kind
-  const [kind, setKind] = useState<InvoiceKind | undefined>(lastKind)
   const [date, setDate] = useState(prev[0]?.date ?? todayIso())
-  const [tried, setTried] = useState(false)
   const [saved, setSaved] = useState<Set<number>>(new Set())
+  // סוג ומספר לכל טבלה. בהפקה חוזרת נשאר מה שנשמר בפעם הקודמת
+  const [kinds, setKinds] = useState<Record<string, InvoiceKind>>(() => Object.fromEntries(prev.map((x) => [x.key, x.kind])))
   const [nos, setNos] = useState<Record<string, string>>(() => Object.fromEntries(prev.map((x) => [x.key, x.no])))
   // הטבלאות של החודש כפי שנשמרו בחלון הזה
   const session = useRef<Invoice[] | null>(null)
@@ -34,23 +32,27 @@ export default function ReportSheet({ ctx, list, onClose, onDone }: { ctx: Ctx; 
     const parts = Math.ceil(of.length / MAX)
     for (let i = 0; i < parts; i++) batches.push({ dept: d, list: of.slice(i * MAX, (i + 1) * MAX), part: i + 1, parts, key: `${d}-${i + 1}` })
   }
-  const dupIn = (key: string) => {
+  const depts = [...new Set(batches.map((b) => b.dept))]
+
+  /**
+   * אותו סוג ומספר כבר שימשו לטבלה אחרת. חוסמים רק אם היא כבר סומנה כשולמה;
+   * אחרת זו כנראה אותה חשבונית שעודכנה ועוד לא נשלחה, ורק מציינים את זה.
+   */
+  const conflict = (key: string): { paid: boolean; where: string } | undefined => {
     const n = nos[key]?.trim()
-    return !!n && batches.some((b) => b.key !== key && nos[b.key]?.trim() === n)
-  }
-  // אותו מספר כבר שימש לחשבונית מאותו סוג בחודש אחר
-  const usedElsewhere = (key: string) => {
-    const n = nos[key]?.trim()
-    if (!n || !kind) return undefined
+    const k = kinds[key]
+    if (!n || !k) return
+    const other = batches.find((b) => b.key !== key && kinds[b.key] === k && nos[b.key]?.trim() === n)
+    if (other) return { paid: false, where: other.dept === batches.find((b) => b.key === key)?.dept ? `בטבלה ${other.part} בדיווח הזה` : `בטבלה של ${DEPT_LABEL[other.dept]} בדיווח הזה` }
     for (const [m, list] of Object.entries(data.invoices ?? {})) {
-      if (m === month) continue
-      if (list.some((x) => x.kind === kind && x.no === n)) return m
+      const hit = list.find((x) => x.kind === k && x.no === n && !(m === month && x.key === key))
+      if (hit) return { paid: !!hit.paidAt, where: `ב${monthLabel(m)}, ${DEPT_LABEL[hit.dept]}` }
     }
   }
   const record = (inv: Invoice) => {
     const old = prev.find((x) => x.key === inv.key && x.no === inv.no && x.kind === inv.kind)
-    // בשמירה הראשונה: טבלאות קודמות שלא שייכות לדיווח הזה יורדות, והשאר נשארות עד שנשמרות מחדש
-    const base = session.current ?? prev.filter((x) => batches.some((bt) => bt.key === x.key))
+    // טבלאות של אגף אחר נשארות. של האגף הזה: מה שלא שייך לדיווח הזה יורד, והשאר נשאר עד שנשמר מחדש
+    const base = session.current ?? prev.filter((x) => !depts.includes(x.dept) || batches.some((bt) => bt.key === x.key))
     const next = [...base.filter((x) => x.key !== inv.key), { ...inv, paidAt: old?.paidAt }].sort((x, y) => (x.dept === y.dept ? x.key.localeCompare(y.key) : x.dept === 'shikum' ? -1 : 1))
     session.current = next
     setData((d) => ({ ...d, invoices: { ...(d.invoices ?? {}), [month]: next } }))
@@ -58,54 +60,47 @@ export default function ReportSheet({ ctx, list, onClose, onDone }: { ctx: Ctx; 
 
   return (
     <Sheet
-      title={`הפקת דיווח · ${monthLabel(month)}`}
+      title={`הפקת דיווח · ${depts.length === 1 ? DEPT_LABEL[depts[0]] + ' · ' : ''}${monthLabel(month)}`}
       icon={<FileOutput size={20} />}
       sub={
         batches.length > 1
-          ? `כל אגף מקבל טבלה משלו, ובכל טבלה עד ${MAX} מטופלים. כל טבלה היא חשבונית עם מספר משלה, ונשמרת בתיקייה עם הסריקות שלה.`
+          ? `${depts.length > 1 ? 'כל אגף מקבל טבלה משלו, ' : ''}בכל טבלה עד ${MAX} מטופלים. כל טבלה היא חשבונית עם סוג ומספר משלה, ונשמרת בתיקייה עם הסריקות שלה.`
           : 'הטבלה היא חשבונית. היא נשמרת יחד עם הסריקות בתיקייה אחת, מוכנה להעלאה לאתר המשרד.'
       }
       onClose={onClose}
       wide
     >
-      <section aria-label="פרטי החשבונית" style={{ background: c.sub, borderRadius: 12, padding: 16, display: 'grid', gridTemplateColumns: ctx.wide ? 'auto minmax(0, 240px)' : '1fr', gap: 24, alignItems: 'start' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: c.ink2 }}>סוג החשבונית</span>
-          <Choice label="סוג החשבונית" value={kind} onChange={setKind} options={[['tax', KIND_LABEL.tax], ['deal', KIND_LABEL.deal]]} error={tried && !kind} onSurface />
-          {tried && !kind ? (
-            <span role="alert" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500, color: c.danger }}>
-              <CircleAlert size={14} /> צריך לבחור סוג חשבונית
-            </span>
-          ) : (
-            <span style={{ fontSize: 12, color: c.ink3 }}>{kind === 'deal' ? 'דרישת תשלום. אחרי שהכסף מתקבל מוציאים חשבונית מס' : kind === 'tax' ? 'המע״מ משולם עכשיו, לפני שהכסף מתקבל' : 'חל על כל הטבלאות של הדיווח'}</span>
-          )}
-        </div>
-        <Field label="תאריך הטבלה" type="date" value={date} onChange={setDate} dirLtr hint="מופיע בראש כל הטבלאות" error={tried && !date ? 'חסר תאריך' : undefined} />
+      <section aria-label="תאריך הטבלה" style={{ background: c.sub, borderRadius: 12, padding: 16, display: 'grid', gridTemplateColumns: ctx.wide ? 'minmax(0, 240px)' : '1fr', gap: 24 }}>
+        <Field label="תאריך הטבלה" type="date" value={date} onChange={setDate} dirLtr hint={batches.length > 1 ? 'מופיע בראש כל הטבלאות' : 'מופיע בראש הטבלה'} error={!date ? 'חסר תאריך' : undefined} />
       </section>
-      {batches.map((b, i) => (
-        <Batch
-          key={b.key}
-          ctx={ctx}
-          list={b.list}
-          dept={b.dept}
-          part={b.part}
-          parts={b.parts}
-          kind={kind}
-          date={date}
-          no={nos[b.key] ?? ''}
-          setNo={(v) => setNos((x) => ({ ...x, [b.key]: v }))}
-          noError={dupIn(b.key) ? 'אותו מספר כבר הוזן לטבלה אחרת בדיווח הזה' : usedElsewhere(b.key) ? `${KIND_LABEL[kind!]} עם המספר הזה כבר נשמרה ב${monthLabel(usedElsewhere(b.key)!)}` : undefined}
-          onTry={() => setTried(true)}
-          onRecord={(inv) => record({ ...inv, key: b.key })}
-          saved={saved.has(i)}
-          onSaved={() => {
-            const n = new Set(saved).add(i)
-            setSaved(n)
-            // כשכל הטבלאות נשמרו, יוצאים ממצב הבחירה
-            if (n.size === batches.length) onDone()
-          }}
-        />
-      ))}
+      {batches.map((b, i) => {
+        const cf = conflict(b.key)
+        return (
+          <Batch
+            key={b.key}
+            ctx={ctx}
+            list={b.list}
+            dept={b.dept}
+            part={b.part}
+            parts={b.parts}
+            kind={kinds[b.key]}
+            setKind={(k) => setKinds((x) => ({ ...x, [b.key]: k }))}
+            date={date}
+            no={nos[b.key] ?? ''}
+            setNo={(v) => setNos((x) => ({ ...x, [b.key]: v }))}
+            noError={cf?.paid ? `${KIND_LABEL[kinds[b.key]]} ${nos[b.key]} כבר סומנה כשולמה ${cf.where}. צריך מספר אחר` : undefined}
+            noWarn={cf && !cf.paid ? `המספר הזה כבר שימש ${cf.where}. אם זו אותה חשבונית שעודכנה, אפשר להמשיך` : undefined}
+            onRecord={(inv) => record({ ...inv, key: b.key })}
+            saved={saved.has(i)}
+            onSaved={() => {
+              const n = new Set(saved).add(i)
+              setSaved(n)
+              // כשכל הטבלאות נשמרו, יוצאים ממצב הבחירה
+              if (n.size === batches.length) onDone()
+            }}
+          />
+        )
+      })}
     </Sheet>
   )
 }
@@ -117,17 +112,18 @@ type BatchProps = {
   part: number
   parts: number
   kind?: InvoiceKind
+  setKind: (k: InvoiceKind) => void
   date: string
   no: string
   setNo: (v: string) => void
   noError?: string
-  onTry: () => void
+  noWarn?: string
   onRecord: (inv: Omit<Invoice, 'key'>) => void
   saved: boolean
   onSaved: () => void
 }
 
-function Batch({ ctx, list, dept, part, parts, kind, date, no, setNo, noError, onTry, onRecord, saved, onSaved }: BatchProps) {
+function Batch({ ctx, list, dept, part, parts, kind, setKind, date, no, setNo, noError, noWarn, onRecord, saved, onSaved }: BatchProps) {
   const { data, month, wide, toast } = ctx
   const ref = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState(false)
@@ -153,7 +149,6 @@ function Batch({ ctx, list, dept, part, parts, kind, date, no, setNo, noError, o
 
   const save = async () => {
     setTried(true)
-    onTry()
     if (!kind || !date || !n || noError) return
     const inv = { dept, kind, no: n, date, ids: list.map((p) => p.id), total: Math.round(sum * 100) / 100, at: Date.now() }
     if (PROTO) {
@@ -210,14 +205,30 @@ function Batch({ ctx, list, dept, part, parts, kind, date, no, setNo, noError, o
             {list.length === 1 ? 'מטופל אחד' : `${list.length} מטופלים`} · {nScans + 1} קובצי PDF
           </span>
         </div>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, padding: 16, flexWrap: 'wrap', borderBottom: `1px solid ${c.line}` }}>
-        <div style={{ flex: '1 1 220px', maxWidth: 280 }}>
-          <Field label={`מספר ה${kindLabel}`} value={no} onChange={(v) => setNo(v.replace(/[^\d]/g, ''))} inputMode="numeric" dirLtr error={noErr} hint={noErr ? undefined : 'כפי שמופיע במערכת החשבוניות שלך'} />
-        </div>
-        <Button kind={saved ? undefined : 'primary'} icon={share ? <Share2 size={18} /> : <Download size={18} />} onClick={save} disabled={busy} style={{ marginTop: 29, marginInlineStart: 'auto' }}>
+        <Button kind={saved ? undefined : 'primary'} icon={share ? <Share2 size={18} /> : <Download size={18} />} onClick={save} disabled={busy}>
           {busy ? 'מכין את הקובץ…' : label}
         </Button>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, padding: 16, flexWrap: 'wrap', borderBottom: `1px solid ${c.line}` }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span style={{ fontSize: 13, fontWeight: 600, color: c.ink2 }}>סוג החשבונית</span>
+          <Choice label={`סוג החשבונית של ${DEPT_LABEL[dept]}`} value={kind} onChange={setKind} options={[['tax', KIND_LABEL.tax], ['deal', KIND_LABEL.deal]]} error={tried && !kind} onSurface />
+          {tried && !kind ? (
+            <span role="alert" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500, color: c.danger }}>
+              <CircleAlert size={14} /> צריך לבחור סוג חשבונית
+            </span>
+          ) : (
+            <span style={{ fontSize: 12, color: c.ink3 }}>{kind === 'deal' ? 'דרישת תשלום. אחרי שהכסף מתקבל מוציאים חשבונית מס' : kind === 'tax' ? 'המע״מ משולם עכשיו, לפני שהכסף מתקבל' : ''}</span>
+          )}
+        </div>
+        <div style={{ flex: '1 1 200px', maxWidth: 240, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <Field label={`מספר ה${kindLabel}`} value={no} onChange={(v) => setNo(v.replace(/[^\d]/g, ''))} inputMode="numeric" dirLtr error={noErr} hint={noErr || noWarn ? undefined : 'כפי שמופיע במערכת החשבוניות שלך'} />
+          {!noErr && noWarn && (
+            <span role="status" style={{ display: 'flex', gap: 6, fontSize: 12, fontWeight: 500, color: c.warn, lineHeight: 1.5 }}>
+              <AlertTriangle size={14} style={{ flex: '0 0 14px', marginTop: 2 }} /> {noWarn}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* מה יישמר: התיקייה והקבצים שבה */}

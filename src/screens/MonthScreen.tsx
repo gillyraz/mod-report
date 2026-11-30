@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { AlertCircle, AlertTriangle, ScanLine, Sparkles, Check, CheckCircle2, ChevronLeft, Search, FileOutput, FileSpreadsheet, FileStack, FileUp, Paperclip, Pencil, Percent, ReceiptText, UserPlus, X } from 'lucide-react'
 import type { Ctx } from '../App'
 import { Badge, Button, c, EASE, lift, Select, Stepper } from '../ui'
-import { calc, DEPT_LABEL, ils, KIND_LABEL, missingOf, monthLabel, rateOf, refOf, setVatFrom, uid, updatePatient, vatOf, type Entry, type Patient, type Scan } from '../model'
+import { calc, DEPT_LABEL, ils, KIND_LABEL, missingOf, monthLabel, rateOf, refOf, setVatFrom, uid, updatePatient, vatOf, type Dept, type Entry, type Patient, type Scan } from '../model'
 import { makeThumb } from '../pdf'
 import { detectSignatures, SIG_VERSION } from '../detect'
 import AssignSheet from './AssignSheet'
@@ -12,7 +12,8 @@ import ScanSheet from './ScanSheet'
 import { Avatar, MonthSwitcher, PageBar } from './parts'
 import PatientForm from './PatientForm'
 import ReportSheet from './ReportSheet'
-import { DeptTag, ExpiryBadge } from './deptParts'
+import { Choice, DeptTag, ExpiryBadge } from './deptParts'
+import { daysLeft, fmtDate } from '../model'
 import Tour from './Tour'
 
 type Sort = 'added' | 'first' | 'last'
@@ -164,7 +165,17 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries, scans, selecting])
 
+  // הפקת דיווח: לשני האגפים יחד, או לאגף אחד בלבד
+  const [deptPick, setDeptPick] = useState<'both' | Dept>('both')
+  const inDept = (id: string, d = deptPick) => d === 'both' || data.patients.find((x) => x.id === id)?.dept === d
+  const canPick = (id: string) => canReport(id) && inDept(id)
+  const pickable = eligible.filter((p) => inDept(p.id))
+  const pickDept = (d: 'both' | Dept) => {
+    setDeptPick(d)
+    setPicked(new Set(eligible.map((p) => p.id).filter((id) => inDept(id, d))))
+  }
   const startSelect = (only?: string[]) => {
+    setDeptPick('both')
     setPicked(new Set(eligible.map((p) => p.id).filter((id) => !only || only.includes(id))))
     setSelecting(true)
   }
@@ -175,7 +186,7 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
       else n.add(id)
       return n
     })
-  const allOn = eligible.length > 0 && eligible.every((p) => picked.has(p.id))
+  const allOn = pickable.length > 0 && pickable.every((p) => picked.has(p.id))
 
   const addForm = adding && (
     <PatientForm
@@ -258,7 +269,9 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
   const readyList = shown.filter((p) => canReport(p.id))
   const needList = shown.filter((p) => !canReport(p.id))
 
-  const hint = 'אפשר לסמן רק מטופלים עם מפגשים וסריקה מצורפת'
+  const hint = deptPick === 'both' ? 'אפשר לסמן רק מטופלים עם מפגשים וסריקה מצורפת' : `מסומנים רק מטופלים של ${DEPT_LABEL[deptPick]}`
+  const count = (d: Dept) => eligible.filter((p) => p.dept === d).length
+  const deptChoices = [['both', 'שני האגפים'], ['shikum', `שיקום נכים (${count('shikum')})`], ['family', `משפחות שכולות (${count('family')})`]] as const
   const selectActions = (
     <>
       <Button kind="primary" icon={<FileOutput size={18} />} disabled={!picked.size} onClick={() => setReporting(patients.filter((p) => picked.has(p.id)))}>
@@ -438,7 +451,7 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
               mixed={!allOn && picked.size > 0}
               disabled={!eligible.length}
               label={allOn ? 'ביטול הסימון של כולם' : 'סימון כל המטופלים שאפשר לדווח'}
-              onChange={() => setPicked(allOn ? new Set() : new Set(eligible.map((p) => p.id)))}
+              onChange={() => setPicked(allOn ? new Set() : new Set(pickable.map((p) => p.id)))}
             />
           ) : (
             <span />
@@ -468,7 +481,7 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
       cols={COLS}
       flash={flash === p.id}
       report={rep ? { at: rep.at, has: rep.ids.includes(p.id) } : undefined}
-      select={selecting ? { on: picked.has(p.id), can: canReport(p.id), toggle: () => toggle(p.id) } : undefined}
+      select={selecting ? { on: picked.has(p.id), can: canPick(p.id), toggle: () => toggle(p.id) } : undefined}
       scan={scans.find((x) => x.id === entries[p.id]?.scanId)}
       onAttach={() => {
         target.current = p.id
@@ -566,6 +579,10 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
               <span style={{ fontSize: 16, fontWeight: 600 }}>{picked.size === 1 ? 'נבחר מטופל אחד' : `נבחרו ${picked.size} מטופלים`}</span>
               <span style={{ fontSize: 13, color: c.ink2 }}>{hint}</span>
             </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: c.ink3 }}>הדיווח הזה עבור</span>
+              <Choice label="הדיווח הזה עבור" value={deptPick} onChange={pickDept} options={deptChoices} disabled={deptChoices.filter(([d]) => d !== 'both' && !eligible.some((p) => inDept(p.id, d))).map(([d]) => d)} />
+            </div>
             <div style={{ display: 'flex', gap: 8 }}>{selectActions}</div>
           </div>
         </div>
@@ -630,7 +647,10 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
           list={reporting}
           onClose={() => setReporting(null)}
           onDone={() => {
-            const ids = reporting.map((p) => p.id)
+            // דיווח לאגף אחד לא מוחק את מה שכבר דווח לאגף השני
+            const depts = new Set(reporting.map((p) => p.dept))
+            const keep = (rep?.ids ?? []).filter((id) => !depts.has(data.patients.find((x) => x.id === id)?.dept))
+            const ids = [...keep, ...reporting.map((p) => p.id)]
             setData((d) => ({ ...d, reports: { ...(d.reports ?? {}), [month]: { at: Date.now(), ids, total: Math.round(sumOf(ids) * 100) / 100 } } }))
             setReporting(null)
             setSelecting(false)
@@ -707,6 +727,7 @@ function Row({
   const missing = missingOf(p, e)
   const ready = has && !!scan && !missing.length
   const dim = select && !select.can
+  const expired = !!p.validUntil && daysLeft(p.validUntil) < 0
   const need = missing.length ? `חסר: ${missing.join(', ')}` : ready ? null : has ? 'חסרה סריקה של הטופס החתום' : scan ? 'לא הוזנו מפגשים החודש' : 'לא הוזנו מפגשים ואין סריקה'
   const meta = `תיק ${p.fileNo} · הפנייה ${refOf(p, e)} · ${ils(rateOf(p, e))} למפגש`
 
@@ -739,6 +760,17 @@ function Row({
           </span>
         ) : (
           <span style={{ fontSize: 13, color: c.ink3, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={meta}>{meta}</span>
+        )}
+        {expired && (
+          <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, color: c.danger, fontWeight: 500, flexWrap: 'wrap' }}>
+            <AlertCircle size={14} style={{ flex: '0 0 14px' }} />
+            פגה ב-{fmtDate(p.validUntil!)}. צריך לבקש הפנייה חדשה
+            {!select && (
+              <button onClick={onFix} style={{ border: 'none', background: 'transparent', padding: '0 4px', font: 'inherit', fontSize: 13, fontWeight: 600, color: c.primary, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                עדכון ההפנייה
+              </button>
+            )}
+          </span>
         )}
       </div>
     </div>
@@ -795,7 +827,7 @@ function Row({
       </button>
     )
 
-  const box = select && <Check4 checked={select.on} disabled={!select.can} label={select.can ? `הכללת ${p.name} בטבלה` : `${p.name}: ${need}`} onChange={select.toggle} />
+  const box = select && <Check4 checked={select.on} disabled={!select.can} label={select.can ? `הכללת ${p.name} בטבלה` : `${p.name}: ${need ?? 'שייך לאגף אחר'}`} onChange={select.toggle} />
 
   const look: CSSProperties = {
     opacity: dim ? 0.45 : 1,

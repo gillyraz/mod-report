@@ -17,7 +17,7 @@ export function DeptTag({ dept }: { dept?: Dept }) {
 export function expiryOf(iso?: string): { tone: 'danger' | 'warn'; text: string; short: string } | null {
   if (!iso) return null
   const d = daysLeft(iso)
-  if (d < 0) return { tone: 'danger', text: `ההפנייה פגה ב-${fmtDate(iso)}`, short: 'פג תוקף' }
+  if (d < 0) return { tone: 'danger', text: 'ההפנייה לא בתוקף', short: 'לא בתוקף' }
   if (d <= EXPIRY_WARN_DAYS) return { tone: 'warn', text: d === 0 ? 'ההפנייה פגה היום' : d === 1 ? 'ההפנייה פגה מחר' : `ההפנייה פגה בעוד ${d} ימים`, short: d === 0 ? 'פגה היום' : d === 1 ? 'פגה מחר' : `עוד ${d} ימים` }
   return null
 }
@@ -50,13 +50,14 @@ export function ValidCell({ iso }: { iso?: string }) {
 }
 
 /** בחירה אחת מכמה אפשרויות גלויות (כמו בהגדרות), אפשר גם בלי בחירה */
-export function Choice<T extends string>({ label, value, onChange, options, error, onSurface }: { label: string; value: T | undefined; onChange: (v: T) => void; options: readonly (readonly [T, string])[]; error?: boolean; onSurface?: boolean }) {
+export function Choice<T extends string>({ label, value, onChange, options, error, onSurface, disabled = [] }: { label: string; value: T | undefined; onChange: (v: T) => void; options: readonly (readonly [T, string])[]; error?: boolean; onSurface?: boolean; disabled?: readonly T[] }) {
   return (
     <div role="radiogroup" aria-label={label} aria-invalid={error || undefined} style={{ display: 'inline-flex', alignSelf: 'flex-start', background: onSurface ? c.surface : c.sub, borderRadius: 12, padding: 4, gap: 4, boxShadow: error ? `inset 0 0 0 1.5px ${c.danger}` : onSurface ? `inset 0 0 0 1px ${c.fieldLine}` : 'none' }}>
       {options.map(([v, l]) => {
         const on = value === v
+        const off = disabled.includes(v)
         return (
-          <button type="button" key={v} role="radio" aria-checked={on} onClick={() => onChange(v)} style={{ font: 'inherit', height: 36, padding: '0 16px', borderRadius: 9, border: 'none', background: on ? c.primary : 'transparent', boxShadow: on ? '0 1px 2px rgba(69,102,232,0.3)' : 'none', color: on ? '#fff' : c.ink2, fontWeight: on ? 600 : 500, fontSize: 14, cursor: 'pointer', whiteSpace: 'nowrap', transition: `background 200ms ${EASE}` }}>
+          <button type="button" key={v} role="radio" aria-checked={on} disabled={off} onClick={() => onChange(v)} style={{ opacity: off ? 0.45 : 1, font: 'inherit', height: 36, padding: '0 16px', borderRadius: 9, border: 'none', background: on ? c.primary : 'transparent', boxShadow: on ? '0 1px 2px rgba(69,102,232,0.3)' : 'none', color: on ? '#fff' : c.ink2, fontWeight: on ? 600 : 500, fontSize: 14, cursor: off ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap', transition: `background 200ms ${EASE}` }}>
             {l}
           </button>
         )

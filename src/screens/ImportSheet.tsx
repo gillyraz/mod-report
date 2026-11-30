@@ -149,14 +149,15 @@ export default function ImportSheet({ ctx, onClose, onDone }: { ctx: Ctx; onClos
 
           {good.length > 0 && (
             <section aria-label="האגף של המטופלים" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 16, borderRadius: 12, background: c.sub }}>
-              <span style={{ fontSize: 13, fontWeight: 600, color: c.ink2 }}>{hasDept ? 'האגף של המטופלים' : 'לאיזה אגף שייכים המטופלים בקובץ?'}</span>
+              <span style={{ fontSize: 13, fontWeight: 600, color: c.ink2 }}>האגף של המטופלים</span>
               <Choice
                 label="האגף של המטופלים"
                 value={deptMode}
                 onChange={setDeptMode}
                 error={tried && !deptMode}
                 onSurface
-                options={[...(hasDept ? ([['file', 'לפי עמודת האגף בקובץ']] as const) : []), ['shikum', `כולם: ${DEPT_SHORT.shikum}`], ['family', `כולם: ${DEPT_SHORT.family}`], ['later', 'אבחר לכל מטופל אחר כך']]}
+                disabled={hasDept ? [] : ['file']}
+                options={[['file', 'לפי עמודת האגף בקובץ'], ['shikum', `כולם: ${DEPT_SHORT.shikum}`], ['family', `כולם: ${DEPT_SHORT.family}`], ['later', 'אבחר לכל מטופל אחר כך']]}
               />
               {tried && !deptMode ? (
                 <span role="alert" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500, color: c.danger }}>
@@ -164,7 +165,7 @@ export default function ImportSheet({ ctx, onClose, onDone }: { ctx: Ctx; onClos
                 </span>
               ) : (
                 <span style={{ fontSize: 12, color: c.ink3 }}>
-                  {deptMode === 'later' ? 'המטופלים ייכנסו בלי אגף. בוחרים אגף לכל אחד בעמוד המטופלים, ועד אז הוא לא נכנס לדיווח.' : deptMode === 'file' ? 'מטופל שהאגף שלו לא מופיע בקובץ ייכנס בלי אגף, ובוחרים לו אגף אחר כך.' : 'אפשר לשנות את האגף של כל מטופל אחר כך.'}
+                  {!hasDept && !deptMode ? 'לא נמצאה בקובץ עמודה בשם ״אגף״, ולכן בוחרים כאן.' : deptMode === 'later' ? 'המטופלים ייכנסו בלי אגף. בוחרים אגף לכל אחד בעמוד המטופלים, ועד אז הוא לא נכנס לדיווח.' : deptMode === 'file' ? 'מטופל שהאגף שלו לא מופיע בקובץ ייכנס בלי אגף, ובוחרים לו אגף אחר כך.' : 'אפשר לשנות את האגף של כל מטופל אחר כך.'}
                 </span>
               )}
             </section>
