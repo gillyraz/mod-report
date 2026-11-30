@@ -874,7 +874,7 @@ function Welcome({ ctx, archived, onAdd, onImport }: { ctx: Ctx; archived: numbe
             ברוכים הבאים
           </span>
           <h2 style={{ margin: '16px 0 0', fontSize: wide ? 34 : 26, fontWeight: 600, letterSpacing: -0.6, lineHeight: 1.2, color: c.navy }}>
-            הדיווח החודשי למשרד הביטחון,
+            הדיווח החודשי שלך,
             <br />
             בלי טבלאות ביד
           </h2>
