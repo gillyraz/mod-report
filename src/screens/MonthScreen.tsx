@@ -177,6 +177,14 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
     setAskDept(false)
     setSelecting(true)
   }
+  // בתחילת הבחירה העמוד נגלל לרשימת המטופלים, שהם הפוקוס עכשיו
+  useEffect(() => {
+    if (!selecting || !heroRef.current) return
+    // הפס המצומצם (88) נכנס מעל הרשימה, אז נעצרים לפניו כדי שכותרת הקבוצה תיראה
+    const top = heroRef.current.getBoundingClientRect().bottom + scrollY - headerH - 88
+    if (scrollY < top) scrollTo({ top, behavior: 'smooth' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selecting])
   // הפקה מחדש של טבלה קיימת: האגף נקבע לפי המטופלים שכבר דווחו
   const reSelect = (ids: string[]) => {
     const ds = new Set(ids.map((id) => data.patients.find((x) => x.id === id)?.dept))

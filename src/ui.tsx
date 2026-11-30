@@ -284,17 +284,17 @@ export function Sheet({ title, sub, icon, onClose, children, footer, wide, tone,
           boxShadow: '0 24px 64px -12px rgba(15,23,42,0.35)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, padding: `${px}px ${px}px 8px` }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: `${px}px ${px}px 8px` }}>
           {icon && (
-            <span aria-hidden style={{ flex: '0 0 44px', height: 44, borderRadius: 14, background: tone === 'danger' ? c.dangerBg : c.primarySoft, color: tone === 'danger' ? c.danger : c.primary, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <span aria-hidden style={{ flex: '0 0 48px', height: 48, borderRadius: 14, background: tone === 'danger' ? c.dangerBg : c.primarySoft, color: tone === 'danger' ? c.danger : c.primary, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               {icon}
             </span>
           )}
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4, paddingTop: icon ? 0 : 4 }}>
-            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600, letterSpacing: -0.2 }}>{title}</h2>
-            {sub && <p style={{ margin: 0, fontSize: 14, color: c.ink3, lineHeight: 1.5 }}>{sub}</p>}
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <h2 style={{ margin: 0, fontSize: 20, lineHeight: '24px', fontWeight: 600, letterSpacing: -0.2 }}>{title}</h2>
+            {sub && <p style={{ margin: 0, fontSize: 14, color: c.ink3, lineHeight: '20px' }}>{sub}</p>}
           </div>
-          {!light && <Button kind="ghost" title="סגירה" icon={<X size={18} />} onClick={onClose} style={{ width: 36, height: 36, borderRadius: 10, color: c.ink2 }} />}
+          {!light && <Button kind="ghost" title="סגירה" icon={<X size={24} strokeWidth={1.75} />} onClick={onClose} style={{ width: 48, height: 48, borderRadius: 12, color: c.ink2, alignSelf: 'center' }} />}
         </div>
         <div style={{ padding: `16px ${px}px ${footer ? 16 : px}px`, flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column', gap: 16 }}>{children}</div>
         {footer && <div style={{ padding: `8px ${px}px ${px}px`, paddingBottom: `max(${px}px, env(safe-area-inset-bottom))`, display: 'flex', gap: 8, justifyContent: 'flex-start', flexWrap: 'wrap' }}>{footer}</div>}
