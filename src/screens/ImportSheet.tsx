@@ -87,7 +87,7 @@ export default function ImportSheet({ ctx, onClose, onDone }: { ctx: Ctx; onClos
               {busy ? 'קורא את הקובץ…' : 'בחירת קובץ'}
             </Button>
           )}
-          <Button kind="ghost" onClick={onClose}>
+          <Button kind="secondary" onClick={onClose}>
             ביטול
           </Button>
         </>

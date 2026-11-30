@@ -58,7 +58,7 @@ export default function PatientForm({
           <Button kind="primary" onClick={submit}>
             {patient ? 'שמירת השינויים' : 'הוספת המטופל'}
           </Button>
-          <Button kind="ghost" onClick={onClose}>
+          <Button kind="secondary" onClick={onClose}>
             ביטול
           </Button>
           {patient && onArchive && (

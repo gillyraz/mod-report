@@ -76,7 +76,7 @@ export default function AssignSheet({
           <Button kind="primary" disabled={!assigned && !deleted} onClick={() => onSave(choices)}>
             {assigned || deleted ? label : 'שיוך הסריקות'}
           </Button>
-          <Button kind="ghost" onClick={onClose}>
+          <Button kind="secondary" onClick={onClose}>
             ביטול
           </Button>
         </>
