@@ -43,10 +43,10 @@ export default function ReportSheet({ ctx, list, onClose, onDone }: { ctx: Ctx; 
     const k = kinds[key]
     if (!n || !k) return
     const other = batches.find((b) => b.key !== key && kinds[b.key] === k && nos[b.key]?.trim() === n)
-    if (other) return { paid: false, where: other.dept === batches.find((b) => b.key === key)?.dept ? `בטבלה ${other.part} בדיווח הזה` : `בטבלה של ${DEPT_LABEL[other.dept]} בדיווח הזה` }
+    if (other) return { paid: false, where: other.dept === batches.find((b) => b.key === key)?.dept ? `בטבלה ${other.part}` : `ב${DEPT_LABEL[other.dept]}` }
     for (const [m, list] of Object.entries(data.invoices ?? {})) {
       const hit = list.find((x) => x.kind === k && x.no === n && !(m === month && x.key === key))
-      if (hit) return { paid: !!hit.paidAt, where: `ב${monthLabel(m)}, ${DEPT_LABEL[hit.dept]}` }
+      if (hit) return { paid: !!hit.paidAt, where: `ב${monthLabel(m)}` }
     }
   }
   const record = (inv: Invoice) => {
@@ -64,8 +64,8 @@ export default function ReportSheet({ ctx, list, onClose, onDone }: { ctx: Ctx; 
       icon={<FileOutput size={20} />}
       sub={
         batches.length > 1
-          ? `${depts.length > 1 ? 'כל אגף מקבל טבלה משלו, ' : ''}בכל טבלה עד ${MAX} מטופלים. כל טבלה היא חשבונית עם סוג ומספר משלה, ונשמרת בתיקייה עם הסריקות שלה.`
-          : 'הטבלה היא חשבונית. היא נשמרת יחד עם הסריקות בתיקייה אחת, מוכנה להעלאה לאתר המשרד.'
+          ? `עד ${MAX} מטופלים בטבלה. כל טבלה היא חשבונית נפרדת.`
+          : 'הטבלה והסריקות נשמרות בתיקייה אחת, מוכנות להעלאה.'
       }
       onClose={onClose}
       wide
@@ -88,8 +88,8 @@ export default function ReportSheet({ ctx, list, onClose, onDone }: { ctx: Ctx; 
             date={date}
             no={nos[b.key] ?? ''}
             setNo={(v) => setNos((x) => ({ ...x, [b.key]: v }))}
-            noError={cf?.paid ? `${KIND_LABEL[kinds[b.key]]} ${nos[b.key]} כבר סומנה כשולמה ${cf.where}. צריך מספר אחר` : undefined}
-            noWarn={cf && !cf.paid ? `המספר הזה כבר שימש ${cf.where}. אם זו אותה חשבונית שעודכנה, אפשר להמשיך` : undefined}
+            noError={cf?.paid ? 'מספר של חשבונית ששולמה' : undefined}
+            noWarn={cf && !cf.paid ? `המספר כבר שימש ${cf.where}` : undefined}
             onRecord={(inv) => record({ ...inv, key: b.key })}
             saved={saved.has(i)}
             onSaved={() => {
@@ -218,11 +218,11 @@ function Batch({ ctx, list, dept, part, parts, kind, setKind, date, no, setNo, n
               <CircleAlert size={14} /> צריך לבחור סוג חשבונית
             </span>
           ) : (
-            <span style={{ fontSize: 12, color: c.ink3 }}>{kind === 'deal' ? 'דרישת תשלום. אחרי שהכסף מתקבל מוציאים חשבונית מס' : kind === 'tax' ? 'המע״מ משולם עכשיו, לפני שהכסף מתקבל' : ''}</span>
+            <span style={{ fontSize: 12, color: c.ink3 }}>{kind === 'deal' ? 'חשבונית מס תצא אחרי התשלום' : kind === 'tax' ? 'המע״מ משולם עכשיו' : ''}</span>
           )}
         </div>
         <div style={{ flex: '1 1 200px', maxWidth: 240, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <Field label={`מספר ה${kindLabel}`} value={no} onChange={(v) => setNo(v.replace(/[^\d]/g, ''))} inputMode="numeric" dirLtr error={noErr} hint={noErr || noWarn ? undefined : 'כפי שמופיע במערכת החשבוניות שלך'} />
+          <Field label={`מספר ה${kindLabel}`} value={no} onChange={(v) => setNo(v.replace(/[^\d]/g, ''))} inputMode="numeric" dirLtr error={noErr} hint={undefined} />
           {!noErr && noWarn && (
             <span role="status" style={{ display: 'flex', gap: 6, fontSize: 12, fontWeight: 500, color: c.warn, lineHeight: 1.5 }}>
               <AlertTriangle size={14} style={{ flex: '0 0 14px', marginTop: 2 }} /> {noWarn}

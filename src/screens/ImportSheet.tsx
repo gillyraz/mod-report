@@ -157,7 +157,7 @@ export default function ImportSheet({ ctx, onClose, onDone }: { ctx: Ctx; onClos
                 error={tried && !deptMode}
                 onSurface
                 disabled={hasDept ? [] : ['file']}
-                options={[['file', 'לפי עמודת האגף בקובץ'], ['shikum', `כולם: ${DEPT_SHORT.shikum}`], ['family', `כולם: ${DEPT_SHORT.family}`], ['later', 'אבחר לכל מטופל אחר כך']]}
+                options={[['file', 'לפי הקובץ'], ['shikum', DEPT_SHORT.shikum], ['family', DEPT_SHORT.family], ['later', 'אחר כך']]}
               />
               {tried && !deptMode ? (
                 <span role="alert" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500, color: c.danger }}>
@@ -165,7 +165,7 @@ export default function ImportSheet({ ctx, onClose, onDone }: { ctx: Ctx; onClos
                 </span>
               ) : (
                 <span style={{ fontSize: 12, color: c.ink3 }}>
-                  {!hasDept && !deptMode ? 'לא נמצאה בקובץ עמודה בשם ״אגף״, ולכן בוחרים כאן.' : deptMode === 'later' ? 'המטופלים ייכנסו בלי אגף. בוחרים אגף לכל אחד בעמוד המטופלים, ועד אז הוא לא נכנס לדיווח.' : deptMode === 'file' ? 'מטופל שהאגף שלו לא מופיע בקובץ ייכנס בלי אגף, ובוחרים לו אגף אחר כך.' : 'אפשר לשנות את האגף של כל מטופל אחר כך.'}
+                  {!hasDept && !deptMode ? 'אין בקובץ עמודת ״אגף״' : deptMode === 'later' ? 'בוחרים אגף לכל מטופל בעמוד המטופלים' : deptMode === 'file' ? 'מטופל בלי אגף בקובץ ייכנס בלי אגף' : 'אגף אחד לכל המטופלים בקובץ'}
                 </span>
               )}
             </section>

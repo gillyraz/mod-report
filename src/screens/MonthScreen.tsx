@@ -70,7 +70,7 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
   const setPaid = (key: string, paid: boolean) => {
     setData((d) => ({ ...d, invoices: { ...(d.invoices ?? {}), [month]: (d.invoices?.[month] ?? []).map((x) => (x.key === key ? { ...x, paidAt: paid ? Date.now() : undefined } : x)) } }))
     const x = invoices.find((v) => v.key === key)
-    if (x) toast(paid ? `${KIND_LABEL[x.kind]} ${x.no} סומנה כשולמה` : `הסימון של ${KIND_LABEL[x.kind]} ${x.no} בוטל`)
+    if (x) toast(paid ? `${KIND_LABEL[x.kind]} ${x.no} סומנה כשולמה` : `הסימון בוטל`)
   }
   const repChanged = !!rep && (Math.abs(sumOf(rep.ids) - rep.total) > 0.005 || rep.ids.some((id) => !canReport(id)))
   const notIn = rep ? eligible.filter((p) => !rep.ids.includes(p.id)).length : 0
@@ -275,7 +275,7 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
   const selectActions = (
     <>
       <Button kind="primary" icon={<FileOutput size={18} />} disabled={!picked.size} onClick={() => setReporting(patients.filter((p) => picked.has(p.id)))}>
-        {picked.size === 1 ? 'הפקת טבלה למטופל אחד' : `הפקת טבלה ל-${picked.size} מטופלים`}
+        הפקת הטבלה
       </Button>
       <Button kind="ghost" icon={<X size={18} />} onClick={() => setSelecting(false)}>
         ביטול
@@ -357,15 +357,15 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
                   {x.paidAt ? (
                     <>
                       <Badge tone="ok">
-                        <CheckCircle2 size={14} /> התשלום התקבל, סומן ב-{new Date(x.paidAt).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })}
+                        <CheckCircle2 size={14} /> שולם · {new Date(x.paidAt).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })}
                       </Badge>
-                      <Button kind="ghost" onClick={() => setPaid(x.key, false)} style={{ height: 36, fontSize: 14 }}>
+                      <Button icon={<X size={16} />} onClick={() => setPaid(x.key, false)} style={{ height: 36, padding: '0 12px', fontSize: 14 }}>
                         ביטול הסימון
                       </Button>
                     </>
                   ) : (
                     <Button icon={<Check size={16} />} onClick={() => setPaid(x.key, true)} style={{ height: 36, padding: '0 12px', fontSize: 14 }}>
-                      סימון שהתשלום התקבל
+                      סימון כשולם
                     </Button>
                   )}
                 </div>
