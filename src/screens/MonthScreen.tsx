@@ -1,7 +1,7 @@
 import ImportSheet from './ImportSheet'
 import { useNewPatientShortcut } from './parts'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { AlertCircle, AlertTriangle, ScanLine, Sparkles, Check, CheckCircle2, ChevronLeft, Search, FileOutput, FileSpreadsheet, FileStack, FileUp, Paperclip, Pencil, Percent, ReceiptText, UserPlus, X } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Clock, ScanLine, Sparkles, Check, CheckCircle2, ChevronLeft, Search, FileOutput, FileSpreadsheet, FileStack, FileUp, Paperclip, Pencil, Percent, ReceiptText, UserPlus, X } from 'lucide-react'
 import type { Ctx } from '../App'
 import { Badge, Button, c, EASE, lift, Select, Sheet, Stepper } from '../ui'
 import { calc, DEPT_LABEL, ils, KIND_LABEL, missingOf, monthLabel, rateOf, refOf, setVatFrom, uid, updatePatient, vatOf, type Dept, type Entry, type Patient, type Scan } from '../model'
@@ -12,7 +12,7 @@ import ScanSheet from './ScanSheet'
 import { Avatar, MonthSwitcher, PageBar } from './parts'
 import PatientForm from './PatientForm'
 import ReportSheet from './ReportSheet'
-import { DeptTag, ExpiryBadge } from './deptParts'
+import { DeptTag, expiryOf } from './deptParts'
 import { daysLeft, fmtDate } from '../model'
 import Tour from './Tour'
 
@@ -286,7 +286,7 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
   )
   const readyIn = (d: 'both' | Dept) => eligible.filter((p) => inDept(p.id, d)).length
   const deptSheet = askDept && (
-    <Sheet title="הפקת דיווח" icon={<FileOutput size={20} />} sub="לאיזה אגף מפיקים את הטבלה?" onClose={() => setAskDept(false)} footer={<Button kind="ghost" onClick={() => setAskDept(false)}>ביטול</Button>}>
+    <Sheet title="הפקת דיווח" icon={<FileOutput size={20} />} sub="לאיזה אגף מפיקים את הטבלה?" light onClose={() => setAskDept(false)} footer={<Button kind="secondary" onClick={() => setAskDept(false)} style={{ marginInlineStart: 'auto' }}>ביטול</Button>}>
       <div role="list" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {(['both', 'shikum', 'family'] as const).map((d) => {
           const n = readyIn(d)
@@ -748,6 +748,7 @@ function Row({
   const expired = !!p.validUntil && daysLeft(p.validUntil) < 0
   // סריקה חסרה לא מסומנת בשורה: הכפתור ״צירוף סריקה״ כבר מראה את זה
   const need = missing.length ? `חסר: ${missing.join(', ')}` : has ? null : 'לא הוזנו מפגשים החודש'
+  const soon = expiryOf(p.validUntil)
   const meta = `תיק ${p.fileNo} · הפנייה ${refOf(p, e)} · ${ils(rateOf(p, e))} למפגש`
 
   const who = (
@@ -755,9 +756,8 @@ function Row({
       <Avatar name={p.name} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontWeight: 600, fontSize: 16 }}>{p.name}</span>
+          <span title={meta} style={{ fontWeight: 600, fontSize: 16 }}>{p.name}</span>
           <DeptTag dept={p.dept} />
-          {!expired && <ExpiryBadge iso={p.validUntil} />}
           {ready && report && (report.has ? (
             <Badge tone="ok">
               <CheckCircle2 size={14} /> בטבלה מ-{new Date(report.at).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })}
@@ -787,9 +787,12 @@ function Row({
               </button>
             )}
           </span>
-        ) : (
-          <span style={{ fontSize: 13, color: c.ink3, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={meta}>{meta}</span>
-        )}
+        ) : soon ? (
+          <span title={`בתוקף עד ${fmtDate(p.validUntil!)}`} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, color: c.warn, fontWeight: 500 }}>
+            <Clock size={14} style={{ flex: '0 0 14px' }} />
+            {soon.text}
+          </span>
+        ) : null}
       </div>
     </div>
   )

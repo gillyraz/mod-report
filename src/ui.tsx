@@ -241,7 +241,7 @@ export function Badge({ tone, children, title }: { tone: 'ok' | 'warn' | 'muted'
 }
 
 /** חלון: בדסקטופ במרכז, בנייד כגיליון מלמטה. נסגר רק מהכפתורים שלו */
-export function Sheet({ title, sub, icon, onClose, children, footer, wide, tone }: { title: string; sub?: ReactNode; icon?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; tone?: 'danger' }) {
+export function Sheet({ title, sub, icon, onClose, children, footer, wide, tone, light }: { title: string; sub?: ReactNode; icon?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; tone?: 'danger'; /** חלון בחירה קצר: בלי X, נסגר גם בלחיצה מחוץ לחלון */ light?: boolean }) {
   const desk = useWide(700)
   // המסך שמאחורי החלון לא נגלל כל עוד החלון פתוח
   useEffect(() => {
@@ -255,12 +255,20 @@ export function Sheet({ title, sub, icon, onClose, children, footer, wide, tone 
       document.body.style.paddingInlineEnd = ''
     }
   }, [])
+  // חלון בחירה קצר נסגר גם ב-Esc
+  useEffect(() => {
+    if (!light) return
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [light, onClose])
   const px = desk ? 28 : 20
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={title}
+      onClick={light ? (e) => e.target === e.currentTarget && onClose() : undefined}
       style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.28)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', display: 'flex', alignItems: desk ? 'center' : 'flex-end', justifyContent: 'center', zIndex: 50, animation: `fade 240ms ${EASE}` }}
     >
       <div
@@ -286,7 +294,7 @@ export function Sheet({ title, sub, icon, onClose, children, footer, wide, tone 
             <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600, letterSpacing: -0.2 }}>{title}</h2>
             {sub && <p style={{ margin: 0, fontSize: 14, color: c.ink3, lineHeight: 1.5 }}>{sub}</p>}
           </div>
-          <Button kind="ghost" title="סגירה" icon={<X size={18} />} onClick={onClose} style={{ width: 36, height: 36, borderRadius: 10, background: c.sub, color: c.ink3 }} />
+          {!light && <Button kind="ghost" title="סגירה" icon={<X size={18} />} onClick={onClose} style={{ width: 36, height: 36, borderRadius: 10, background: c.sub, color: c.ink3 }} />}
         </div>
         <div style={{ padding: `16px ${px}px ${footer ? 16 : px}px`, flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column', gap: 16 }}>{children}</div>
         {footer && <div style={{ padding: `8px ${px}px ${px}px`, paddingBottom: `max(${px}px, env(safe-area-inset-bottom))`, display: 'flex', gap: 8, justifyContent: 'flex-start', flexWrap: 'wrap' }}>{footer}</div>}
