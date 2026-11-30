@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, FileStack, FileText, Trash2, Undo2 } from 'lucide-react'
 import { Button, c, Select, Sheet } from '../ui'
 import type { Entry, Patient, Scan } from '../model'
@@ -30,8 +30,26 @@ export default function AssignSheet({
     gridTop.current = gridRef.current?.scrollTop ?? 0
     setBig(s)
   }
+  // צל עדין בגבול הגלילה, רק בצד שבו יש עוד כרטיסים מוסתרים
+  const [edge, setEdge] = useState({ top: false, bottom: false })
+  const measure = () => {
+    const e = gridRef.current
+    if (!e) return
+    const top = e.scrollTop > 1
+    const bottom = e.scrollTop + e.clientHeight < e.scrollHeight - 1
+    setEdge((p) => (p.top === top && p.bottom === bottom ? p : { top, bottom }))
+  }
   useLayoutEffect(() => {
     if (!big && gridRef.current) gridRef.current.scrollTop = gridTop.current
+    measure()
+  }, [big])
+  useEffect(() => {
+    const e = gridRef.current
+    if (!e) return
+    const ro = new ResizeObserver(measure)
+    ro.observe(e)
+    if (e.firstElementChild) ro.observe(e.firstElementChild)
+    return () => ro.disconnect()
   }, [big])
   const [choices, setChoices] = useState<Record<string, Choice>>({})
   const set = (sid: string, v: Choice | undefined) =>
@@ -84,8 +102,11 @@ export default function AssignSheet({
       ) : (
         <div style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
           <p style={{ margin: 0, color: c.ink2, fontSize: 15, flex: '0 0 auto' }}>לכל סריקה בוחרים את המטופל שלה, ובסוף לוחצים על שיוך. מטופלים שכבר יש להם סריקה מסומנים.</p>
-          {/* רק הכרטיסים נגללים; ההסבר, הכותרת והכפתורים נשארים במקום */}
-          <div ref={gridRef} style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', margin: '0 -12px', padding: '4px 12px' }}>
+          {/* רק הכרטיסים נגללים; ההסבר, הכותרת והכפתורים נשארים במקום. הצל נמתח מקצה לקצה של החלון */}
+          <div style={{ flex: '1 1 auto', minHeight: 0, position: 'relative', display: 'flex', flexDirection: 'column', margin: '0 -12px' }}>
+          <div aria-hidden style={{ position: 'absolute', insetInline: -16, top: 0, height: 16, zIndex: 1, pointerEvents: 'none', background: 'linear-gradient(rgba(16,24,40,0.10), rgba(16,24,40,0))', opacity: edge.top ? 1 : 0, transition: 'opacity 200ms cubic-bezier(0.16, 1, 0.3, 1)' }} />
+          <div aria-hidden style={{ position: 'absolute', insetInline: -16, bottom: 0, height: 16, zIndex: 1, pointerEvents: 'none', background: 'linear-gradient(rgba(16,24,40,0), rgba(16,24,40,0.10))', opacity: edge.bottom ? 1 : 0, transition: 'opacity 200ms cubic-bezier(0.16, 1, 0.3, 1)' }} />
+          <div ref={gridRef} onScroll={measure} onAnimationEnd={measure} style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '4px 12px' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 16 }}>
             {scans.map((s) => {
               const v = choices[s.id]
@@ -127,6 +148,7 @@ export default function AssignSheet({
                 </div>
               )
             })}
+          </div>
           </div>
           </div>
         </div>
