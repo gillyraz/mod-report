@@ -70,3 +70,21 @@ export const DEPT_OPTIONS = [
   ['shikum', DEPT_LABEL.shikum],
   ['family', DEPT_LABEL.family],
 ] as const
+
+/** בחירה אחת מתוך רשימה, כרדיו בשורה. כל תווית אומרת מה יקרה */
+export function RadioList<T extends string>({ label, value, onChange, options, error, disabled = [] }: { label: string; value: T | undefined; onChange: (v: T) => void; options: readonly (readonly [T, string])[]; error?: boolean; disabled?: readonly T[] }) {
+  return (
+    <div role="radiogroup" aria-label={label} aria-invalid={error || undefined} style={{ display: 'flex', flexWrap: 'wrap', columnGap: 24, alignItems: 'center' }}>
+      {options.map(([v, l]) => {
+        const on = value === v
+        const off = disabled.includes(v)
+        return (
+          <button type="button" key={v} role="radio" aria-checked={on} disabled={off} onClick={() => onChange(v)} style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 40, padding: '8px 0', border: 'none', background: 'transparent', font: 'inherit', fontSize: 14, fontWeight: on ? 600 : 400, color: off ? c.ink3 : c.ink, opacity: off ? 0.55 : 1, cursor: off ? 'not-allowed' : 'pointer', textAlign: 'start', whiteSpace: 'nowrap' }}>
+            <span aria-hidden style={{ flex: '0 0 20px', height: 20, borderRadius: 10, boxShadow: `inset 0 0 0 ${on ? 6 : 1.5}px ${on ? c.primary : error ? c.danger : c.fieldLine}`, background: c.field, transition: `box-shadow 200ms ${EASE}` }} />
+            {l}
+          </button>
+        )
+      })}
+    </div>
+  )
+}

@@ -3,7 +3,7 @@ import { AlertCircle, CheckCircle2, CircleAlert, Download, FileSpreadsheet, Refr
 import type { Ctx } from '../App'
 import { Button, c, Sheet } from '../ui'
 import { DEPT_SHORT, fmtDate, ils, uid, type Dept, type Patient } from '../model'
-import { Choice } from './deptParts'
+import { RadioList } from './deptParts'
 import { readPatientsFile, templateFile, type ImportRow } from '../importPatients'
 import { downloadFiles } from '../files'
 import { PROTO } from '../proto'
@@ -150,14 +150,13 @@ export default function ImportSheet({ ctx, onClose, onDone }: { ctx: Ctx; onClos
           {good.length > 0 && (
             <section aria-label="האגף של המטופלים" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 16, borderRadius: 12, background: c.sub }}>
               <span style={{ fontSize: 13, fontWeight: 600, color: c.ink2 }}>האגף של המטופלים</span>
-              <Choice
+              <RadioList
                 label="האגף של המטופלים"
                 value={deptMode}
                 onChange={setDeptMode}
                 error={tried && !deptMode}
-                onSurface
-                disabled={hasDept ? [] : ['file']}
-                options={[['file', 'לפי הקובץ'], ['shikum', DEPT_SHORT.shikum], ['family', DEPT_SHORT.family], ['later', 'אחר כך']]}
+                disabled={hasDept ? ['shikum', 'family', 'later'] : ['file']}
+                options={[['file', 'לפי עמודת האגף'], ['shikum', 'כולם לשיקום נכים'], ['family', 'כולם למשפחות שכולות'], ['later', 'אחר כך, לכל מטופל']]}
               />
               {tried && !deptMode ? (
                 <span role="alert" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500, color: c.danger }}>
