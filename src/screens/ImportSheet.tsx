@@ -1,14 +1,14 @@
 import { useRef, useState } from 'react'
-import { AlertCircle, CheckCircle2, CircleAlert, Download, FileSpreadsheet, RefreshCw } from 'lucide-react'
+import { AlertCircle, CheckCircle2, CircleAlert, Download, FileSpreadsheet, RefreshCw, UserPlus } from 'lucide-react'
 import type { Ctx } from '../App'
 import { Button, c, Sheet } from '../ui'
-import { DEPT_SHORT, ils, uid, type Dept, type Patient } from '../model'
+import { DEPT_SHORT, fmtDate, ils, uid, type Dept, type Patient } from '../model'
 import { Choice } from './deptParts'
 import { readPatientsFile, templateFile, type ImportRow } from '../importPatients'
 import { downloadFiles } from '../files'
 import { PROTO } from '../proto'
 
-const HEADS = ['שם המטופל', 'מספר תיק', 'מספר הפנייה', 'סכום למפגש, לפני מע״מ', 'אגף']
+const HEADS = ['שם המטופל', 'מספר תיק', 'מספר הפנייה', 'סכום למפגש, לפני מע״מ', 'בתוקף עד', 'אגף']
 const td = { padding: '8px 12px', fontSize: 14, textAlign: 'start' as const, whiteSpace: 'nowrap' as const }
 
 export default function ImportSheet({ ctx, onClose, onDone }: { ctx: Ctx; onClose: () => void; onDone?: (ids: string[]) => void }) {
@@ -46,7 +46,7 @@ export default function ImportSheet({ ctx, onClose, onDone }: { ctx: Ctx; onClos
     setTried(true)
     if (!deptMode) return
     const now = Date.now()
-    const add: Patient[] = good.map((r, i) => ({ id: uid(), name: r.name, fileNo: r.fileNo, referralNo: r.referralNo, rate: r.rate, addedAt: now + i, dept: r.dept }))
+    const add: Patient[] = good.map((r, i) => ({ id: uid(), name: r.name, fileNo: r.fileNo, referralNo: r.referralNo, rate: r.rate, addedAt: now + i, dept: r.dept, validUntil: r.validUntil }))
     setData((d) => ({ ...d, patients: [...d.patients, ...add] }))
     toast(add.length === 1 ? 'מטופל אחד נוסף. עכשיו מזינים מפגשים ומצרפים סריקה.' : `${add.length} מטופלים נוספו. עכשיו מזינים מפגשים ומצרפים סריקות.`)
     onDone?.(add.map((p) => p.id))
@@ -79,7 +79,7 @@ export default function ImportSheet({ ctx, onClose, onDone }: { ctx: Ctx; onClos
       footer={
         <>
           {rows ? (
-            <Button kind="primary" onClick={save} disabled={!good.length}>
+            good.length > 0 && <Button kind="primary" icon={<UserPlus size={18} />} onClick={save}>
               {good.length === 1 ? 'הוספת מטופל אחד' : `הוספת ${good.length} מטופלים`}
             </Button>
           ) : file ? null : (
@@ -118,13 +118,13 @@ export default function ImportSheet({ ctx, onClose, onDone }: { ctx: Ctx; onClos
             onDrop={(e) => (e.preventDefault(), setOver(false), read(e.dataTransfer.files[0]))}
             style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: 16, background: over ? c.primarySoft : c.sub, border: `1px dashed ${over ? c.primary : c.line}`, borderRadius: 12, cursor: 'pointer', font: 'inherit', color: c.ink, textAlign: 'start', transition: 'background 160ms cubic-bezier(0.16, 1, 0.3, 1)' }}
           >
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', background: c.surface, borderRadius: 8, overflow: 'hidden', border: `1px solid ${c.line}` }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', background: c.surface, borderRadius: 8, overflow: 'hidden', border: `1px solid ${c.line}` }}>
               {HEADS.map((h, i) => (
                 <span key={h} style={{ padding: '8px 12px', fontSize: 13, fontWeight: 600, borderInlineStart: i ? `1px solid ${c.line}` : 'none', background: '#F7F8FA' }}>
                   {h}
                 </span>
               ))}
-              {['דנה לוי', '118204', '30481', '310', 'שיקום נכים'].map((v, i) => (
+              {['דנה לוי', '118204', '30481', '310', '28.6.2027', 'שיקום נכים'].map((v, i) => (
                 <span key={i} style={{ padding: '8px 12px', fontSize: 13, color: c.ink2, borderInlineStart: i ? `1px solid ${c.line}` : 'none', borderTop: `1px solid ${c.line}` }}>
                   {v}
                 </span>
@@ -211,7 +211,7 @@ function Group({ tone, title, rows, deptPending }: { tone: 'ok' | 'warn'; title:
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ color: c.ink2 }}>
-              {['שורה', 'שם המטופל', 'מספר תיק', 'מספר הפנייה', 'סכום למפגש', ...(warn ? ['הסיבה'] : ['אגף'])].map((h) => (
+              {(warn ? ['שורה', 'שם המטופל', 'הסיבה', 'מספר תיק', 'אגף'] : ['שורה', 'שם המטופל', 'מספר תיק', 'מספר הפנייה', 'סכום למפגש', 'בתוקף עד', 'אגף']).map((h) => (
                 <th key={h} style={{ ...td, fontSize: 13, fontWeight: 500, borderBottom: `1px solid ${c.line}` }}>
                   {h}
                 </th>
@@ -223,10 +223,22 @@ function Group({ tone, title, rows, deptPending }: { tone: 'ok' | 'warn'; title:
               <tr key={r.line} style={{ borderTop: `1px solid ${c.line}` }}>
                 <td style={{ ...td, color: c.ink2, fontVariantNumeric: 'tabular-nums' }}>{r.line}</td>
                 <td style={{ ...td, fontWeight: 500 }}>{r.name || <Empty />}</td>
-                <td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>{r.fileNo || <Empty flag={!warn} />}</td>
-                <td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>{r.referralNo || <Empty flag={!warn} />}</td>
-                <td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>{r.rate > 0 ? ils(r.rate) : <Empty flag={!warn} />}</td>
-                {warn ? <td style={{ ...td, color: c.warn, fontWeight: 500 }}>{r.problem}</td> : <td style={td}>{r.dept ? DEPT_SHORT[r.dept] : deptPending ? <span style={{ color: c.ink4 }}>לא נבחר</span> : <Empty flag />}</td>}
+                {warn ? (
+                  <>
+                    {/* שורה שלא תיכנס: הסיבה ליד השם, ורק הפרטים שעוזרים למצוא אותה בקובץ */}
+                    <td style={{ ...td, color: c.warn, fontWeight: 500 }}>{r.problem}</td>
+                    <td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>{r.fileNo || <Empty />}</td>
+                    <td style={td}>{r.dept ? DEPT_SHORT[r.dept] : <span style={{ color: c.ink3 }}>{r.deptText || 'לא הוזן'}</span>}</td>
+                  </>
+                ) : (
+                  <>
+                    <td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>{r.fileNo || <Empty flag />}</td>
+                    <td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>{r.referralNo || <Empty flag />}</td>
+                    <td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>{r.rate > 0 ? ils(r.rate) : <Empty flag />}</td>
+                    <td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>{r.validUntil ? fmtDate(r.validUntil) : <span style={{ color: c.ink3 }}>{r.validText ? 'לא זוהה' : 'לא הוזן'}</span>}</td>
+                    <td style={td}>{r.dept ? DEPT_SHORT[r.dept] : deptPending ? <span style={{ color: c.ink4 }}>לא נבחר</span> : <Empty flag />}</td>
+                  </>
+                )}
               </tr>
             ))}
           </tbody>
