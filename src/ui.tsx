@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ChevronDown, CircleAlert, Minus, Plus, X } from 'lucide-react'
 
 export const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
@@ -262,6 +262,24 @@ export function Sheet({ title, sub, icon, onClose, children, footer, wide, tone,
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
   }, [light, onClose])
+  // הצללה כשיש עוד תוכן לגלול
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const innerRef = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState({ up: false, down: false })
+  const measure = useCallback(() => {
+    const el = bodyRef.current
+    if (!el) return
+    const up = el.scrollTop > 2
+    const down = el.scrollHeight - el.clientHeight - el.scrollTop > 2
+    setMore((m) => (m.up === up && m.down === down ? m : { up, down }))
+  }, [])
+  useEffect(() => {
+    measure()
+    const ro = new ResizeObserver(measure)
+    if (bodyRef.current) ro.observe(bodyRef.current)
+    if (innerRef.current) ro.observe(innerRef.current)
+    return () => ro.disconnect()
+  }, [measure])
   const px = desk ? 28 : 20
   return (
     <div
@@ -296,9 +314,14 @@ export function Sheet({ title, sub, icon, onClose, children, footer, wide, tone,
           </div>
           {!light && <Button kind="ghost" title="סגירה" icon={<X size={24} strokeWidth={1.75} />} onClick={onClose} style={{ width: 48, height: 48, borderRadius: 12, color: c.ink2, alignSelf: 'center' }} />}
         </div>
-        <div style={{ padding: `16px ${px}px ${footer ? 16 : px}px`, flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
-          {/* עטיפה פנימית: ילדי הטור לא מתכווצים, כך שתוכן ארוך נגלל במקום להיחתך */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>{children}</div>
+        <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+          <div ref={bodyRef} onScroll={measure} style={{ padding: `16px ${px}px ${footer ? 16 : px}px`, flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
+            {/* עטיפה פנימית: ילדי הטור לא מתכווצים, כך שתוכן ארוך נגלל במקום להיחתך */}
+            <div ref={innerRef} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>{children}</div>
+          </div>
+          {/* הצללות: מראות שיש עוד תוכן מעל או מתחת */}
+          <span aria-hidden style={{ position: 'absolute', insetInline: 0, top: 0, height: 32, pointerEvents: 'none', background: 'linear-gradient(to bottom, rgba(15,23,42,0.14), rgba(15,23,42,0.05) 40%, rgba(15,23,42,0))', opacity: more.up ? 1 : 0, transition: `opacity 200ms ${EASE}` }} />
+          <span aria-hidden style={{ position: 'absolute', insetInline: 0, bottom: 0, height: 40, pointerEvents: 'none', background: 'linear-gradient(to top, rgba(15,23,42,0.16), rgba(15,23,42,0.06) 40%, rgba(15,23,42,0))', opacity: more.down ? 1 : 0, transition: `opacity 200ms ${EASE}` }} />
         </div>
         {footer && <div style={{ padding: `8px ${px}px ${px}px`, paddingBottom: `max(${px}px, env(safe-area-inset-bottom))`, display: 'flex', gap: 8, justifyContent: 'flex-start', flexWrap: 'wrap' }}>{footer}</div>}
       </div>
