@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Archive, ArchiveRestore, CalendarPlus, UserPen, UserPlus } from 'lucide-react'
+import { Archive, ArchiveRestore, CalendarPlus, CircleAlert, UserPen, UserPlus } from 'lucide-react'
 import { Button, c, Field, Sheet } from '../ui'
-import { monthLabel, uid, type Patient } from '../model'
+import { monthLabel, uid, type Dept, type Patient } from '../model'
+import { Choice, DEPT_OPTIONS } from './deptParts'
 
 export default function PatientForm({
   patient,
@@ -23,12 +24,14 @@ export default function PatientForm({
   const [referralNo, setReferralNo] = useState(patient?.referralNo ?? '')
   const [rate, setRate] = useState(patient && patient.rate > 0 ? String(patient.rate) : '')
   const [tried, setTried] = useState(false)
+  const [dept, setDept] = useState<Dept | undefined>(patient?.dept)
+  const [validUntil, setValidUntil] = useState(patient?.validUntil ?? '')
 
   const rateNum = parseFloat(rate.replace(/[^\d.]/g, ''))
   const digits = (v: string) => v.replace(/\D/g, '')
   const dup = fileNo.trim() ? others.find((o) => o.id !== patient?.id && o.fileNo.trim() === fileNo.trim()) : undefined
   const changed = !!patient && ((rateNum > 0 && rateNum !== patient.rate) || referralNo.trim() !== patient.referralNo)
-  const missing = [!name.trim() && 'שם', !fileNo.trim() && 'מספר תיק', !referralNo.trim() && 'מספר הפנייה', !(rateNum > 0) && 'סכום למפגש'].filter(Boolean) as string[]
+  const missing = [!name.trim() && 'שם', !dept && 'אגף', !fileNo.trim() && 'מספר תיק', !referralNo.trim() && 'מספר הפנייה', !(rateNum > 0) && 'סכום למפגש'].filter(Boolean) as string[]
 
   // An existing patient (e.g. imported with gaps) shows what's missing right away; a new one only after a save attempt.
   const show = tried || !!patient
@@ -37,7 +40,7 @@ export default function PatientForm({
   const submit = () => {
     setTried(true)
     if (missing.length || dup) return
-    onSave({ id: patient?.id ?? uid(), name: name.trim(), fileNo: fileNo.trim(), referralNo: referralNo.trim(), rate: rateNum, archived: patient?.archived, addedAt: patient?.addedAt ?? Date.now() })
+    onSave({ id: patient?.id ?? uid(), name: name.trim(), fileNo: fileNo.trim(), referralNo: referralNo.trim(), rate: rateNum, archived: patient?.archived, addedAt: patient?.addedAt ?? Date.now(), dept, validUntil: validUntil || undefined })
   }
 
   return (
@@ -76,10 +79,23 @@ export default function PatientForm({
           </div>
         )}
         <Field label="שם המטופל" value={name} onChange={setName} autoFocus={!patient} error={err(!name.trim(), 'חסר שם המטופל')} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span style={{ fontSize: 13, fontWeight: 600, color: c.ink2 }}>האגף שהפנה את המטופל</span>
+          <Choice label="האגף שהפנה את המטופל" value={dept} onChange={setDept} options={DEPT_OPTIONS} error={show && !dept} />
+          {show && !dept ? (
+            <span role="alert" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500, color: c.danger }}>
+              <CircleAlert size={14} style={{ flex: '0 0 14px' }} />
+              צריך לבחור אגף
+            </span>
+          ) : (
+            <span style={{ fontSize: 12, color: c.ink3 }}>הטבלה החודשית של המטופל תופנה לאגף הזה</span>
+          )}
+        </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16 }}>
           <Field label="מספר תיק" value={fileNo} onChange={(v) => setFileNo(digits(v))} inputMode="numeric" dirLtr error={dup ? `המספר כבר שייך ל${dup.name}${dup.archived ? ' (בארכיון)' : ''}` : err(!fileNo.trim(), 'חסר מספר תיק')} />
           <Field label="מספר הפנייה" value={referralNo} onChange={(v) => setReferralNo(digits(v))} inputMode="numeric" dirLtr hint="מתעדכן כשמגיעה התחייבות חדשה" error={err(!referralNo.trim(), 'חסר מספר הפנייה')} />
         </div>
+        <Field label="ההפנייה בתוקף עד" type="date" value={validUntil} onChange={setValidUntil} dirLtr hint={`התאריך שמופיע בהתחייבות. התראה תופיע 10 ימים לפני שהיא פגה`} />
         <Field label="סכום למפגש, לפני מע״מ" value={rate} onChange={(v) => setRate(v.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1'))} inputMode="decimal" suffix="₪" dirLtr hint="כפי שמודפס בעמודת ״סכום לתשלום״ בטופס" error={err(!(rateNum > 0), 'חסר סכום למפגש')} />
         {changed && (
           <div style={{ display: 'flex', gap: 8, padding: '12px 16px', background: c.sub, borderRadius: 8, fontSize: 14, color: c.ink2, lineHeight: 1.5 }}>

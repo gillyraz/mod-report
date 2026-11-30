@@ -227,10 +227,10 @@ export function Stepper({ value, onChange, label, hideLabel }: { value: number; 
   )
 }
 
-export function Badge({ tone, children }: { tone: 'ok' | 'warn' | 'muted'; children: ReactNode }) {
-  const t = { ok: [c.okBg, c.ok], warn: [c.warnBg, c.warn], muted: [c.sub, c.ink2] }[tone]
+export function Badge({ tone, children, title }: { tone: 'ok' | 'warn' | 'muted' | 'danger'; children: ReactNode; title?: string }) {
+  const t = { ok: [c.okBg, c.ok], warn: [c.warnBg, c.warn], muted: [c.sub, c.ink2], danger: [c.dangerBg, c.danger] }[tone]
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 24, padding: '0 8px', borderRadius: 999, background: t[0], color: t[1], fontSize: 13, fontWeight: 500, whiteSpace: 'nowrap' }}>
+    <span title={title} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 24, padding: '0 8px', borderRadius: 999, background: t[0], color: t[1], fontSize: 13, fontWeight: 500, whiteSpace: 'nowrap' }}>
       {children}
     </span>
   )

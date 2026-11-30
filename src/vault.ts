@@ -284,6 +284,7 @@ const normalize = (d: Partial<Data>): Data => ({
   settings: { ...defaultSettings, ...(d.settings ?? {}) },
   monthVat: d.monthVat ?? {},
   reports: d.reports ?? {},
+  invoices: d.invoices ?? {},
 })
 const emptyData = () => normalize({})
 

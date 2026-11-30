@@ -1,10 +1,10 @@
 import ImportSheet from './ImportSheet'
 import { useNewPatientShortcut } from './parts'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { AlertCircle, AlertTriangle, ScanLine, Sparkles, Check, CheckCircle2, ChevronLeft, Search, FileOutput, FileSpreadsheet, FileStack, FileUp, Paperclip, Pencil, Percent, UserPlus, X } from 'lucide-react'
+import { AlertCircle, AlertTriangle, ScanLine, Sparkles, Check, CheckCircle2, ChevronLeft, Search, FileOutput, FileSpreadsheet, FileStack, FileUp, Paperclip, Pencil, Percent, ReceiptText, UserPlus, X } from 'lucide-react'
 import type { Ctx } from '../App'
 import { Badge, Button, c, EASE, lift, Select, Stepper } from '../ui'
-import { calc, ils, missingOf, monthLabel, rateOf, refOf, setVatFrom, uid, updatePatient, vatOf, type Entry, type Patient, type Scan } from '../model'
+import { calc, DEPT_LABEL, ils, KIND_LABEL, missingOf, monthLabel, rateOf, refOf, setVatFrom, uid, updatePatient, vatOf, type Entry, type Patient, type Scan } from '../model'
 import { makeThumb } from '../pdf'
 import { detectSignatures, SIG_VERSION } from '../detect'
 import AssignSheet from './AssignSheet'
@@ -12,6 +12,7 @@ import ScanSheet from './ScanSheet'
 import { Avatar, MonthSwitcher, PageBar } from './parts'
 import PatientForm from './PatientForm'
 import ReportSheet from './ReportSheet'
+import { DeptTag, ExpiryBadge } from './deptParts'
 import Tour from './Tour'
 
 type Sort = 'added' | 'first' | 'last'
@@ -64,6 +65,12 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
     return p ? a + calc(p, entries[id], vatOf(data, month)).total : a
   }, 0)
   const rep = data.reports?.[month]
+  const invoices = data.invoices?.[month] ?? []
+  const setPaid = (key: string, paid: boolean) => {
+    setData((d) => ({ ...d, invoices: { ...(d.invoices ?? {}), [month]: (d.invoices?.[month] ?? []).map((x) => (x.key === key ? { ...x, paidAt: paid ? Date.now() : undefined } : x)) } }))
+    const x = invoices.find((v) => v.key === key)
+    if (x) toast(paid ? `${KIND_LABEL[x.kind]} ${x.no} סומנה כשולמה` : `הסימון של ${KIND_LABEL[x.kind]} ${x.no} בוטל`)
+  }
   const repChanged = !!rep && (Math.abs(sumOf(rep.ids) - rep.total) > 0.005 || rep.ids.some((id) => !canReport(id)))
   const notIn = rep ? eligible.filter((p) => !rep.ids.includes(p.id)).length : 0
 
@@ -302,13 +309,13 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
           </div>
         </div>
       </div>
-      {((rep && !selecting) || (unassigned.length > 0 && !selecting)) && (
+      {((rep && !selecting) || (invoices.length > 0 && !selecting) || (unassigned.length > 0 && !selecting)) && (
         <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 8, padding: wide ? '0 12px 12px' : '0 8px 8px' }}>
           {rep && !selecting && (
             <div role="status" style={inner}>
               {repChanged ? chip(c.warnBg, c.warn, <AlertTriangle size={15} />) : chip(c.okBg, c.ok, <CheckCircle2 size={15} />)}
               <span style={{ flex: 1, lineHeight: 1.5, padding: '8px 0' }}>
-                <b style={{ fontWeight: 600 }}>הטבלה של {monthLabel(month)} נשמרה ב-{new Date(rep.at).toLocaleDateString('he-IL')}</b>{' '}
+                <b style={{ fontWeight: 600 }}>{invoices.length > 1 ? `הטבלאות של ${monthLabel(month)} נשמרו` : `הטבלה של ${monthLabel(month)} נשמרה`} ב-{new Date(rep.at).toLocaleDateString('he-IL')}</b>{' '}
                 <span style={{ color: c.ink3 }}>
                   · {rep.ids.length === 1 ? 'מטופל אחד' : `${rep.ids.length} מטופלים`}, {ils(rep.total)}
                 </span>
@@ -316,9 +323,40 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
               </span>
               {eligible.length > 0 && (
                 <Button kind="ghost" icon={<FileOutput size={18} />} onClick={() => startSelect(rep.ids)} style={{ color: c.primary, fontWeight: 600, height: 36 }}>
-                  הפקה מחדש של הטבלה
+                  {invoices.length > 1 ? 'הפקה מחדש של הטבלאות' : 'הפקה מחדש של הטבלה'}
                 </Button>
               )}
+            </div>
+          )}
+          {invoices.length > 0 && !selecting && (
+            <div role="list" aria-label="החשבוניות של החודש" style={{ ...inner, flexDirection: 'column', alignItems: 'stretch', gap: 0, padding: '4px 16px' }}>
+              {invoices.map((x, i) => (
+                <div key={x.key} role="listitem" style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 52, borderTop: i ? `1px solid ${c.line}` : 'none', flexWrap: wide ? 'nowrap' : 'wrap', padding: wide ? 0 : '8px 0' }}>
+                  {chip(x.paidAt ? c.okBg : c.sub, x.paidAt ? c.ok : c.ink2, <ReceiptText size={15} />)}
+                  <span style={{ flex: 1, lineHeight: 1.5, minWidth: 200 }}>
+                    <b style={{ fontWeight: 600 }}>
+                      {KIND_LABEL[x.kind]} מס׳ {x.no}
+                    </b>{' '}
+                    <span style={{ color: c.ink3 }}>
+                      · {DEPT_LABEL[x.dept]} · {x.ids.length === 1 ? 'מטופל אחד' : `${x.ids.length} מטופלים`}, {ils(x.total)}
+                    </span>
+                  </span>
+                  {x.paidAt ? (
+                    <>
+                      <Badge tone="ok">
+                        <CheckCircle2 size={14} /> התשלום התקבל, סומן ב-{new Date(x.paidAt).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })}
+                      </Badge>
+                      <Button kind="ghost" onClick={() => setPaid(x.key, false)} style={{ height: 36, fontSize: 14 }}>
+                        ביטול הסימון
+                      </Button>
+                    </>
+                  ) : (
+                    <Button icon={<Check size={16} />} onClick={() => setPaid(x.key, true)} style={{ height: 36, padding: '0 12px', fontSize: 14 }}>
+                      סימון שהתשלום התקבל
+                    </Button>
+                  )}
+                </div>
+              ))}
             </div>
           )}
           {unassigned.length > 0 && !selecting && (
@@ -678,6 +716,8 @@ function Row({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span style={{ fontWeight: 600, fontSize: 16 }}>{p.name}</span>
+          <DeptTag dept={p.dept} />
+          <ExpiryBadge iso={p.validUntil} />
           {ready && report && (report.has ? (
             <Badge tone="ok">
               <CheckCircle2 size={14} /> בטבלה מ-{new Date(report.at).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })}

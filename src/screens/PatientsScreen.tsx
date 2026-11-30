@@ -7,12 +7,13 @@ import { templateFile } from '../importPatients'
 import { downloadFiles } from '../files'
 import { PROTO } from '../proto'
 import type { Ctx } from '../App'
-import { Badge, Button, c, Card } from '../ui'
-import { ils, updatePatient, type Patient } from '../model'
+import { Badge, Button, c, Card, Select } from '../ui'
+import { DEPT_SHORT, fmtDate, ils, updatePatient, type Dept, type Patient } from '../model'
 import PatientForm from './PatientForm'
 import { Avatar, PageBar } from './parts'
+import { DeptTag, ValidCell } from './deptParts'
 
-const COLS = 'minmax(240px, 2fr) 1fr 1fr 1fr 24px'
+const COLS = 'minmax(200px, 2fr) 140px 1fr 1fr 1fr 1fr 24px'
 
 export default function PatientsScreen({ ctx }: { ctx: Ctx }) {
   const { data, setData, toast, wide, month } = ctx
@@ -22,7 +23,10 @@ export default function PatientsScreen({ ctx }: { ctx: Ctx }) {
   const [showArchived, setShowArchived] = useState(false)
   const active = data.patients.filter((p) => !p.archived)
   const archived = data.patients.filter((p) => p.archived)
-  const list = showArchived ? archived : active
+  const [dept, setDept] = useState<Dept | 'all' | 'none'>('all')
+  const base = showArchived ? archived : active
+  const noDept = base.filter((p) => !p.dept).length
+  const list = base.filter((p) => (dept === 'all' ? true : dept === 'none' ? !p.dept : p.dept === dept))
   const firstRun = !showArchived && active.length === 0
 
   const save = (p: Patient) => {
@@ -75,17 +79,35 @@ export default function PatientsScreen({ ctx }: { ctx: Ctx }) {
 
       {firstRun ? (
         <EmptyPatients ctx={ctx} onAdd={() => setEditing('new')} onImport={() => setImporting(true)} />
-      ) : list.length === 0 ? (
+      ) : base.length === 0 ? (
         <Card style={{ padding: 32, textAlign: 'center', color: c.ink2 }}>{showArchived ? 'אין מטופלים בארכיון.' : 'עדיין לא נוספו מטופלים.'}</Card>
       ) : (
         <Card style={{ overflow: 'hidden' }}>
           {wide && (
             <div style={{ display: 'grid', gridTemplateColumns: COLS, gap: 24, padding: '14px 24px', background: c.sub, fontSize: 12, color: c.ink3, fontWeight: 500 }}>
               <span>מטופל</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 4, marginBlock: -6 }}>
+                אגף ·
+                <Select compact aria-label="סינון לפי אגף" value={dept} onChange={(e) => setDept(e.target.value as typeof dept)} style={{ height: 28, borderRadius: 8, border: 'none', background: 'transparent', color: c.ink, fontSize: 12, fontWeight: 600 }}>
+                  <option value="all">הכול</option>
+                  <option value="shikum">{DEPT_SHORT.shikum}</option>
+                  <option value="family">{DEPT_SHORT.family}</option>
+                  {(noDept > 0 || dept === 'none') && <option value="none">לא נבחר אגף ({noDept})</option>}
+                </Select>
+              </span>
               <span>מספר תיק</span>
               <span>מספר הפנייה</span>
+              <span>הפנייה בתוקף עד</span>
               <span>סכום למפגש</span>
               <span />
+            </div>
+          )}
+          {list.length === 0 && (
+            <div style={{ padding: 32, textAlign: 'center', color: c.ink2, fontSize: 14 }}>
+              אין מטופלים {dept === 'none' ? 'בלי אגף' : `ב${dept === 'shikum' ? 'אגף שיקום נכים' : 'אגף משפחות שכולות'}`}.{' '}
+              <button className="link-btn" onClick={() => setDept('all')} style={{ border: 'none', background: 'transparent', padding: 0, font: 'inherit', fontWeight: 600, color: c.primary, cursor: 'pointer' }}>
+                הצגת כל המטופלים
+              </button>
             </div>
           )}
           {list.map((p, i) => (
@@ -119,15 +141,17 @@ export default function PatientsScreen({ ctx }: { ctx: Ctx }) {
                 </span>
                 {!wide && (
                   <span style={{ fontSize: 14, color: c.ink2 }}>
-                    תיק {p.fileNo || <Missing />} · הפנייה {p.referralNo || <Missing />} · {p.rate > 0 ? `${ils(p.rate)} למפגש` : <>סכום <Missing /></>}
+                    {p.dept ? DEPT_SHORT[p.dept] : <>אגף <Missing /></>} · תיק {p.fileNo || <Missing />} · הפנייה {p.referralNo || <Missing />}{p.validUntil ? ` עד ${fmtDate(p.validUntil)}` : ''} · {p.rate > 0 ? `${ils(p.rate)} למפגש` : <>סכום <Missing /></>}
                   </span>
                 )}
                 </div>
               </div>
               {wide && (
                 <>
+                  <span>{p.dept ? <DeptTag dept={p.dept} /> : <Missing />}</span>
                   <span style={{ fontVariantNumeric: 'tabular-nums' }}>{p.fileNo || <Missing />}</span>
                   <span style={{ fontVariantNumeric: 'tabular-nums' }}>{p.referralNo || <Missing />}</span>
+                  <ValidCell iso={p.validUntil} />
                   <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>{p.rate > 0 ? ils(p.rate) : <Missing />}</span>
                   <ChevronLeft size={18} style={{ color: c.ink4, justifySelf: 'end' }} />
                 </>

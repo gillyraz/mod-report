@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, ChevronLeft, Download, FileOutput, FileText, Folder, Share2, Table2 } from 'lucide-react'
+import { CheckCircle2, ChevronLeft, CircleAlert, Download, FileOutput, FileText, Folder, Share2, Table2 } from 'lucide-react'
 import type { Ctx } from '../App'
 import { Button, c, Sheet } from '../ui'
-import { calc, ils, monthLabel, refOf, safeName, vatOf, type Patient } from '../model'
+import { calc, DEPT_LABEL, fmtDate, ils, KIND_LABEL, monthLabel, refOf, safeName, todayIso, vatOf, type Dept, type Invoice, type InvoiceKind, type Patient } from '../model'
+import { Field } from '../ui'
+import { Choice } from './deptParts'
 import { asPdfBytes, elementToPdf } from '../pdf'
 import { canShareFiles, downloadFiles, pdfFile, shareFiles } from '../files'
 import * as vault from '../vault'
@@ -13,10 +15,46 @@ const MAX = 20
 
 /** הפקת הדיווח: רק המטופלים שסומנו. בכל תיקייה הטבלה ו-PDF של הסריקה של כל מטופל */
 export default function ReportSheet({ ctx, list, onClose, onDone }: { ctx: Ctx; list: Patient[]; onClose: () => void; onDone: () => void }) {
-  const { month } = ctx
+  const { month, data, setData } = ctx
+  const prev = data.invoices?.[month] ?? []
+  // סוג החשבונית: כמו בפעם הקודמת שנשמרה טבלה, אחרת צריך לבחור
+  const lastKind = prev[0]?.kind ?? Object.values(data.invoices ?? {}).flat().sort((a, b) => b.at - a.at)[0]?.kind
+  const [kind, setKind] = useState<InvoiceKind | undefined>(lastKind)
+  const [date, setDate] = useState(prev[0]?.date ?? todayIso())
+  const [tried, setTried] = useState(false)
   const [saved, setSaved] = useState<Set<number>>(new Set())
-  const batches: Patient[][] = []
-  for (let i = 0; i < list.length; i += MAX) batches.push(list.slice(i, i + MAX))
+  const [nos, setNos] = useState<Record<string, string>>(() => Object.fromEntries(prev.map((x) => [x.key, x.no])))
+  // הטבלאות של החודש כפי שנשמרו בחלון הזה
+  const session = useRef<Invoice[] | null>(null)
+
+  // טבלה נפרדת לכל אגף, ועד 20 מטופלים בכל טבלה
+  const batches: { dept: Dept; list: Patient[]; part: number; parts: number; key: string }[] = []
+  for (const d of ['shikum', 'family'] as const) {
+    const of = list.filter((p) => p.dept === d)
+    const parts = Math.ceil(of.length / MAX)
+    for (let i = 0; i < parts; i++) batches.push({ dept: d, list: of.slice(i * MAX, (i + 1) * MAX), part: i + 1, parts, key: `${d}-${i + 1}` })
+  }
+  const dupIn = (key: string) => {
+    const n = nos[key]?.trim()
+    return !!n && batches.some((b) => b.key !== key && nos[b.key]?.trim() === n)
+  }
+  // אותו מספר כבר שימש לחשבונית מאותו סוג בחודש אחר
+  const usedElsewhere = (key: string) => {
+    const n = nos[key]?.trim()
+    if (!n || !kind) return undefined
+    for (const [m, list] of Object.entries(data.invoices ?? {})) {
+      if (m === month) continue
+      if (list.some((x) => x.kind === kind && x.no === n)) return m
+    }
+  }
+  const record = (inv: Invoice) => {
+    const old = prev.find((x) => x.key === inv.key && x.no === inv.no && x.kind === inv.kind)
+    // בשמירה הראשונה: טבלאות קודמות שלא שייכות לדיווח הזה יורדות, והשאר נשארות עד שנשמרות מחדש
+    const base = session.current ?? prev.filter((x) => batches.some((bt) => bt.key === x.key))
+    const next = [...base.filter((x) => x.key !== inv.key), { ...inv, paidAt: old?.paidAt }].sort((x, y) => (x.dept === y.dept ? x.key.localeCompare(y.key) : x.dept === 'shikum' ? -1 : 1))
+    session.current = next
+    setData((d) => ({ ...d, invoices: { ...(d.invoices ?? {}), [month]: next } }))
+  }
 
   return (
     <Sheet
@@ -24,19 +62,41 @@ export default function ReportSheet({ ctx, list, onClose, onDone }: { ctx: Ctx; 
       icon={<FileOutput size={20} />}
       sub={
         batches.length > 1
-          ? `המערכת של המשרד מקבלת עד ${MAX} מטופלים בבקשה, ולכן הדיווח חולק ל-${batches.length} תיקיות. כל תיקייה היא בקשה אחת: הטבלה והסריקות שלה.`
-          : 'הטבלה והסריקות נשמרות יחד בתיקייה אחת, מוכנות להעלאה לאתר המשרד.'
+          ? `כל אגף מקבל טבלה משלו, ובכל טבלה עד ${MAX} מטופלים. כל טבלה היא חשבונית עם מספר משלה, ונשמרת בתיקייה עם הסריקות שלה.`
+          : 'הטבלה היא חשבונית. היא נשמרת יחד עם הסריקות בתיקייה אחת, מוכנה להעלאה לאתר המשרד.'
       }
       onClose={onClose}
       wide
     >
+      <section aria-label="פרטי החשבונית" style={{ background: c.sub, borderRadius: 12, padding: 16, display: 'grid', gridTemplateColumns: ctx.wide ? 'auto minmax(0, 240px)' : '1fr', gap: 24, alignItems: 'start' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span style={{ fontSize: 13, fontWeight: 600, color: c.ink2 }}>סוג החשבונית</span>
+          <Choice label="סוג החשבונית" value={kind} onChange={setKind} options={[['tax', KIND_LABEL.tax], ['deal', KIND_LABEL.deal]]} error={tried && !kind} onSurface />
+          {tried && !kind ? (
+            <span role="alert" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500, color: c.danger }}>
+              <CircleAlert size={14} /> צריך לבחור סוג חשבונית
+            </span>
+          ) : (
+            <span style={{ fontSize: 12, color: c.ink3 }}>{kind === 'deal' ? 'דרישת תשלום. אחרי שהכסף מתקבל מוציאים חשבונית מס' : kind === 'tax' ? 'המע״מ משולם עכשיו, לפני שהכסף מתקבל' : 'חל על כל הטבלאות של הדיווח'}</span>
+          )}
+        </div>
+        <Field label="תאריך הטבלה" type="date" value={date} onChange={setDate} dirLtr hint="מופיע בראש כל הטבלאות" error={tried && !date ? 'חסר תאריך' : undefined} />
+      </section>
       {batches.map((b, i) => (
         <Batch
-          key={i}
+          key={b.key}
           ctx={ctx}
-          list={b}
-          index={i}
-          count={batches.length}
+          list={b.list}
+          dept={b.dept}
+          part={b.part}
+          parts={b.parts}
+          kind={kind}
+          date={date}
+          no={nos[b.key] ?? ''}
+          setNo={(v) => setNos((x) => ({ ...x, [b.key]: v }))}
+          noError={dupIn(b.key) ? 'אותו מספר כבר הוזן לטבלה אחרת בדיווח הזה' : usedElsewhere(b.key) ? `${KIND_LABEL[kind!]} עם המספר הזה כבר נשמרה ב${monthLabel(usedElsewhere(b.key)!)}` : undefined}
+          onTry={() => setTried(true)}
+          onRecord={(inv) => record({ ...inv, key: b.key })}
           saved={saved.has(i)}
           onSaved={() => {
             const n = new Set(saved).add(i)
@@ -50,10 +110,28 @@ export default function ReportSheet({ ctx, list, onClose, onDone }: { ctx: Ctx; 
   )
 }
 
-function Batch({ ctx, list, index, count, saved, onSaved }: { ctx: Ctx; list: Patient[]; index: number; count: number; saved: boolean; onSaved: () => void }) {
+type BatchProps = {
+  ctx: Ctx
+  list: Patient[]
+  dept: Dept
+  part: number
+  parts: number
+  kind?: InvoiceKind
+  date: string
+  no: string
+  setNo: (v: string) => void
+  noError?: string
+  onTry: () => void
+  onRecord: (inv: Omit<Invoice, 'key'>) => void
+  saved: boolean
+  onSaved: () => void
+}
+
+function Batch({ ctx, list, dept, part, parts, kind, date, no, setNo, noError, onTry, onRecord, saved, onSaved }: BatchProps) {
   const { data, month, wide, toast } = ctx
   const ref = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState(false)
+  const [tried, setTried] = useState(false)
   const s = data.settings
   const entries = data.months[month] ?? {}
   const amount = (p: Patient) => {
@@ -61,9 +139,12 @@ function Batch({ ctx, list, index, count, saved, onSaved }: { ctx: Ctx; list: Pa
     return s.tableAmount === 'total' ? r.total : r.base
   }
   const sum = list.reduce((a, p) => a + amount(p), 0)
-  const part = count > 1 ? `_חלק${index + 1}` : ''
-  const tableName = `טבלה_${month}${part}.pdf`
-  const folderName = `דיווח_${month}${part}`
+  const partName = parts > 1 ? `_חלק${part}` : ''
+  const kindLabel = kind ? KIND_LABEL[kind] : 'חשבונית'
+  const n = no.trim()
+  const tableName = `${kindLabel.replace(/ /g, '_')}_${n || 'מספר'}.pdf`
+  const folderName = `דיווח_${month}_${dept === 'shikum' ? 'שיקום_נכים' : 'משפחות_שכולות'}${partName}`
+  const noErr = tried && !n ? 'חסר מספר חשבונית' : noError
   const scanOf = (p: Patient) => ctx.scans.find((x) => x.id === entries[p.id]?.scanId)
   const scanName = (p: Patient) => `${safeName(refOf(p, entries[p.id]) || p.fileNo)}_${safeName(p.name)}_${month}.pdf`
   const withScan = list.filter((p) => scanOf(p))
@@ -71,7 +152,12 @@ function Batch({ ctx, list, index, count, saved, onSaved }: { ctx: Ctx; list: Pa
   const share = !wide && canShareFiles([new File([], 'x.pdf', { type: 'application/pdf' })])
 
   const save = async () => {
+    setTried(true)
+    onTry()
+    if (!kind || !date || !n || noError) return
+    const inv = { dept, kind, no: n, date, ids: list.map((p) => p.id), total: Math.round(sum * 100) / 100, at: Date.now() }
     if (PROTO) {
+      onRecord(inv)
       toast(`בגרסה האמיתית נשמרים ${nScans + 1} קבצים בתיקייה ״${vault.folderLabel()}״ › ${vault.TABLE_DIR} › ${folderName}. בפרוטוטייפ אין שמירה.`)
       return onSaved()
     }
@@ -96,6 +182,7 @@ function Batch({ ctx, list, index, count, saved, onSaved }: { ctx: Ctx; list: Pa
       }
       // גשם מטבעות: רק בשמירה הראשונה של טבלה (לא בשמירה חוזרת), פעם אחת בסשן
       if (!saved && claimCoinRain()) window.dispatchEvent(new Event('coin-rain'))
+      onRecord(inv)
       onSaved()
     } catch (err) {
       if ((err as Error)?.name !== 'AbortError') toast('השמירה לא הצליחה. נסו שוב.')
@@ -111,7 +198,8 @@ function Batch({ ctx, list, index, count, saved, onSaved }: { ctx: Ctx; list: Pa
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: 16, flexWrap: 'wrap', borderBottom: `1px solid ${c.line}` }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
-            {count > 1 ? `טבלה ${index + 1} מתוך ${count}` : 'הטבלה החודשית'}
+            {DEPT_LABEL[dept]}
+            {parts > 1 && <span style={{ fontWeight: 400, color: c.ink2 }}>· טבלה {part} מתוך {parts}</span>}
             {saved && (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 24, padding: '0 8px', borderRadius: 999, background: c.okBg, color: c.ok, fontSize: 13, fontWeight: 500 }}>
                 <CheckCircle2 size={14} /> נשמרה
@@ -122,7 +210,12 @@ function Batch({ ctx, list, index, count, saved, onSaved }: { ctx: Ctx; list: Pa
             {list.length === 1 ? 'מטופל אחד' : `${list.length} מטופלים`} · {nScans + 1} קובצי PDF
           </span>
         </div>
-        <Button kind={saved ? undefined : 'primary'} icon={share ? <Share2 size={18} /> : <Download size={18} />} onClick={save} disabled={busy}>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, padding: 16, flexWrap: 'wrap', borderBottom: `1px solid ${c.line}` }}>
+        <div style={{ flex: '1 1 220px', maxWidth: 280 }}>
+          <Field label={`מספר ה${kindLabel}`} value={no} onChange={(v) => setNo(v.replace(/[^\d]/g, ''))} inputMode="numeric" dirLtr error={noErr} hint={noErr ? undefined : 'כפי שמופיע במערכת החשבוניות שלך'} />
+        </div>
+        <Button kind={saved ? undefined : 'primary'} icon={share ? <Share2 size={18} /> : <Download size={18} />} onClick={save} disabled={busy} style={{ marginTop: 29, marginInlineStart: 'auto' }}>
           {busy ? 'מכין את הקובץ…' : label}
         </Button>
       </div>
@@ -133,16 +226,19 @@ function Batch({ ctx, list, index, count, saved, onSaved }: { ctx: Ctx; list: Pa
       {/* התצוגה הזו היא גם מה שנשמר כ-PDF */}
       <FitBox>
         <div ref={ref} dir="rtl" style={{ width: 720, margin: '0 auto', background: '#fff', padding: 32, fontFamily: "'IBM Plex Sans Hebrew', Arial, sans-serif", color: '#111' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, marginBottom: 16 }}>
             <div>
-              <div style={{ fontSize: 20, fontWeight: 700 }}>דיווח טיפולים · {monthLabel(month)}</div>
+              <div style={{ fontSize: 13 }}>לכבוד: משרד הביטחון, {DEPT_LABEL[dept]}</div>
+              <div style={{ fontSize: 20, fontWeight: 700, marginTop: 8 }}>
+                {kindLabel} מס׳ {n || '____'}
+              </div>
+              <div style={{ fontSize: 14, marginTop: 4 }}>דיווח טיפולים · {monthLabel(month)}</div>
               {s.therapistName && <div style={{ fontSize: 14, marginTop: 4 }}>{s.therapistName}</div>}
             </div>
-            {count > 1 && (
-              <div style={{ fontSize: 13 }}>
-                חלק {index + 1} מתוך {count}
-              </div>
-            )}
+            <div style={{ fontSize: 13, textAlign: 'left', lineHeight: 1.7 }}>
+              <div>תאריך: {date ? fmtDate(date) : '____'}</div>
+              {parts > 1 && <div>חלק {part} מתוך {parts}</div>}
+            </div>
           </div>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
