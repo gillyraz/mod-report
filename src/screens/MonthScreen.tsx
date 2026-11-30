@@ -3,7 +3,7 @@ import { useNewPatientShortcut } from './parts'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AlertCircle, AlertTriangle, ScanLine, Sparkles, Check, CheckCircle2, ChevronLeft, Search, FileOutput, FileSpreadsheet, FileStack, FileUp, Paperclip, Pencil, Percent, UserPlus, X } from 'lucide-react'
 import type { Ctx } from '../App'
-import { Badge, Button, c, EASE, lift, Stepper } from '../ui'
+import { Badge, Button, c, EASE, lift, Select, Stepper } from '../ui'
 import { calc, ils, missingOf, monthLabel, rateOf, refOf, setVatFrom, uid, updatePatient, vatOf, type Entry, type Patient, type Scan } from '../model'
 import { makeThumb } from '../pdf'
 import { detectSignatures, SIG_VERSION } from '../detect'
@@ -377,16 +377,17 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
   )
 
   const sortSelect = (
-    <select
+    <Select
+      compact
       aria-label="מיון המטופלים"
       value={sort}
       onChange={(e) => setSort(e.target.value as Sort)}
-      style={{ height: 28, borderRadius: 8, border: 'none', background: 'transparent', color: c.ink, padding: '0 4px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+      style={{ height: 28, borderRadius: 8, border: 'none', background: 'transparent', color: c.ink, fontSize: 12, fontWeight: 600 }}
     >
       <option value="added">לפי סדר ההוספה</option>
       <option value="first">לפי שם פרטי</option>
       <option value="last">לפי שם משפחה</option>
-    </select>
+    </Select>
   )
 
   const colHead = (first: boolean, ready: boolean) =>
@@ -474,11 +475,11 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
           />
         </label>
         {!wide && (
-          <select aria-label="מיון המטופלים" value={sort} onChange={(e) => setSort(e.target.value as Sort)} style={{ height: 40, borderRadius: 10, border: 'none', boxShadow: `0 0 0 1px ${c.fieldLine}`, background: c.field, color: c.ink, padding: '0 8px', fontSize: 14 }}>
+          <Select aria-label="מיון המטופלים" value={sort} onChange={(e) => setSort(e.target.value as Sort)} style={{ height: 40, borderRadius: 10, border: 'none', boxShadow: `0 0 0 1px ${c.fieldLine}`, background: c.field, color: c.ink, fontSize: 14 }}>
             <option value="added">לפי סדר ההוספה</option>
             <option value="first">לפי שם פרטי</option>
             <option value="last">לפי שם משפחה</option>
-          </select>
+          </Select>
         )}
         <span style={{ flex: 1 }} />
         <Button icon={<UserPlus size={18} />} onClick={() => setAdding(true)} disabled={selecting} title="קיצור מקלדת: N" aria-keyshortcuts="N">
@@ -873,7 +874,7 @@ function Welcome({ ctx, archived, onAdd, onImport }: { ctx: Ctx; archived: numbe
             ברוכים הבאים
           </span>
           <h2 style={{ margin: '16px 0 0', fontSize: wide ? 34 : 26, fontWeight: 600, letterSpacing: -0.6, lineHeight: 1.2, color: c.navy }}>
-            הדיווח החודשי למשרד הביטחון,
+            הדיווח החודשי שלך,
             <br />
             בלי טבלאות ביד
           </h2>

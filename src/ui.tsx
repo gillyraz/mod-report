@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
-import { CircleAlert, Minus, Plus, X } from 'lucide-react'
+import { ChevronDown, CircleAlert, Minus, Plus, X } from 'lucide-react'
 
 export const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
 
@@ -311,5 +311,25 @@ export function Toast({ t, onDone, lift }: { t: { text: string; action?: { label
         )}
       </div>
     </div>
+  )
+}
+
+/**
+ * רשימה נפתחת אחידה: בלי החץ של הדפדפן, עם חץ Lucide בצד השמאלי (סוף השורה בעברית),
+ * במרחק קבוע מהקצה ומיושר לאמצע הגובה.
+ */
+export function Select({ style, compact, children, ...rest }: React.SelectHTMLAttributes<HTMLSelectElement> & { compact?: boolean }) {
+  const size = compact ? 14 : 16
+  const gap = compact ? 4 : 12
+  return (
+    <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', flex: style?.flex, minWidth: style?.minWidth, width: style?.width }}>
+      <select
+        {...rest}
+        style={{ appearance: 'none', WebkitAppearance: 'none', cursor: 'pointer', fontFamily: 'inherit', width: '100%', ...style, flex: undefined, paddingInlineStart: compact ? 4 : 12, paddingInlineEnd: gap + size + 8 }}
+      >
+        {children}
+      </select>
+      <ChevronDown aria-hidden size={size} color={c.ink3} strokeWidth={2} style={{ position: 'absolute', insetInlineEnd: gap, pointerEvents: 'none' }} />
+    </span>
   )
 }

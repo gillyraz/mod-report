@@ -47,7 +47,7 @@ export default defineConfig({
         navigateFallbackDenylist: staging ? [/\/demo\//] : [/\/staging\//, /\/demo\//],
       },
       manifest: {
-        name: staging ? 'סביבת בדיקה · דיווח חודשי' : 'דיווח חודשי למשרד הביטחון',
+        name: staging ? 'סביבת בדיקה · דיווח חודשי' : 'דיווח חודשי',
         short_name: staging ? 'בדיקה · דיווח' : 'דיווח חודשי',
         lang: 'he',
         dir: 'rtl',
