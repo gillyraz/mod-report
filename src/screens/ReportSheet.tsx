@@ -61,6 +61,7 @@ export default function ReportSheet({ ctx, list, onClose, onDone }: { ctx: Ctx; 
 
   return (
     <Sheet
+      esc
       title={`הפקת דיווח · ${depts.length === 1 ? DEPT_LABEL[depts[0]] + ' · ' : ''}${monthLabel(month)}`}
       icon={<FileOutput size={20} />}
       sub={
