@@ -1,6 +1,6 @@
 import logo from '../public/favicon.svg'
 import { PROTO, ProtoBar } from './proto'
-import { CoinRain, resetCoinSession } from './screens/CoinRain'
+import { CoinRain } from './screens/CoinRain'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarDays, Lock, Settings as SettingsIcon, ShieldCheck, Users } from 'lucide-react'
 import { c, EASE, Toast, useWide } from './ui'
@@ -100,7 +100,6 @@ export default function App() {
     if (DEMO) return location.reload()
     await vault.flush()
     vault.lock()
-    resetCoinSession()
     setCoins(false)
     setDataRaw(null)
     setScansRaw([])
@@ -131,7 +130,7 @@ export default function App() {
     return () => (removeEventListener('visibilitychange', out), removeEventListener('pagehide', out))
   }, [])
 
-  // גשם מטבעות אחרי שמירת טבלה (ההחלטה אם לשחק נמצאת ב-claimCoinRain)
+  // גשם מטבעות אחרי סימון טבלה כשולמה (ההחלטה אם לשחק נמצאת ב-claimCoinRain)
   const [coins, setCoins] = useState(false)
   useEffect(() => {
     const on = () => setCoins(true)

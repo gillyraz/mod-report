@@ -9,7 +9,6 @@ import { asPdfBytes, elementToPdf } from '../pdf'
 import { canShareFiles, downloadFiles, pdfFile, shareFiles } from '../files'
 import * as vault from '../vault'
 import { PROTO } from '../proto'
-import { claimCoinRain } from './CoinRain'
 
 const MAX = 20
 
@@ -175,8 +174,6 @@ function Batch({ ctx, list, dept, part, parts, kind, setKind, date, no, setNo, n
         await downloadFiles(files)
         toast(`${files.length} קבצים נשמרו בתיקיית ההורדות`)
       }
-      // גשם מטבעות: רק בשמירה הראשונה של טבלה (לא בשמירה חוזרת), פעם אחת בסשן
-      if (!saved && claimCoinRain()) window.dispatchEvent(new Event('coin-rain'))
       onRecord(inv)
       onSaved()
     } catch (err) {
