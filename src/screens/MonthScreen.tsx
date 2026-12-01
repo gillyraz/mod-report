@@ -15,6 +15,7 @@ import ReportSheet from './ReportSheet'
 import { DeptTag, expiryOf } from './deptParts'
 import { daysLeft, fmtDate } from '../model'
 import Tour from './Tour'
+import { claimCoinRain } from './CoinRain'
 
 type Sort = 'added' | 'first' | 'last'
 const firstName = (n: string) => n.trim().split(/\s+/)[0] ?? ''
@@ -71,6 +72,8 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
     setData((d) => ({ ...d, invoices: { ...(d.invoices ?? {}), [month]: (d.invoices?.[month] ?? []).map((x) => (x.key === key ? { ...x, paidAt: paid ? Date.now() : undefined } : x)) } }))
     const x = invoices.find((v) => v.key === key)
     if (x) toast(paid ? `${KIND_LABEL[x.kind]} ${x.no} סומנה כשולמה` : `הסימון בוטל`)
+    // גשם מטבעות בכל סימון כשולם (לא בביטול)
+    if (paid && x && !x.paidAt && claimCoinRain()) window.dispatchEvent(new Event('coin-rain'))
   }
   const repChanged = !!rep && (Math.abs(sumOf(rep.ids) - rep.total) > 0.005 || rep.ids.some((id) => !canReport(id)))
   const notIn = rep ? eligible.filter((p) => !rep.ids.includes(p.id)).length : 0

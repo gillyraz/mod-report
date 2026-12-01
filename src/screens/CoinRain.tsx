@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 import { c, EASE } from '../ui'
 
 /*
- * גשם מטבעות אחרי שמירת טבלה.
+ * גשם מטבעות אחרי סימון טבלה כשולמה (בכל סימון, לא בביטול הסימון).
  * לא חוסם לחיצות (pointer-events: none), יושב מעל החלון ומתחת להודעת השמירה.
  * אפשר לעצור בכפתור או ב-Esc. מי שביקש במחשב להפחית תנועה לא רואה אותו בכלל.
  */
@@ -13,17 +13,9 @@ const CFG = { count: 42, size: [28, 40], dur: [1300, 1900], spread: 700, total: 
 
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** סשן = 30 דקות מהגשם האחרון, או עד שהכלי ננעל, מה שקורה קודם */
-const SESSION_MS = 30 * 60_000
-let lastRain = 0
-export const resetCoinSession = () => void (lastRain = 0)
-/** האם לשחק גשם עכשיו. מסמן שהסשן כבר קיבל גשם */
+/** האם לשחק גשם עכשיו (לא למי שביקש להפחית תנועה) */
 export function claimCoinRain(): boolean {
-  if (reduceMotion()) return false
-  const now = Date.now()
-  if (lastRain && now - lastRain < SESSION_MS) return false
-  lastRain = now
-  return true
+  return !reduceMotion()
 }
 
 function Coin({ size }: { size: number }) {
