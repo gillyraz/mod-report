@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, CheckCircle2, ChevronLeft, CircleAlert, Download, FileOutput, FileText, Folder, Share2, Table2 } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronLeft, Download, FileOutput, FileText, Folder, Share2, Table2 } from 'lucide-react'
 import type { Ctx } from '../App'
 import { Button, c, Sheet } from '../ui'
 import { calc, DEPT_LABEL, fmtDate, ils, KIND_LABEL, monthLabel, refOf, safeName, todayIso, vatOf, type Dept, type Invoice, type InvoiceKind, type Patient } from '../model'
 import { Field } from '../ui'
-import { Choice } from './deptParts'
+import { RadioList } from './deptParts'
 import { asPdfBytes, elementToPdf } from '../pdf'
 import { canShareFiles, downloadFiles, pdfFile, shareFiles } from '../files'
 import * as vault from '../vault'
@@ -20,6 +20,8 @@ export default function ReportSheet({ ctx, list, onClose, onDone }: { ctx: Ctx; 
   const [saved, setSaved] = useState<Set<number>>(new Set())
   // סוג ומספר לכל טבלה. בהפקה חוזרת נשאר מה שנשמר בפעם הקודמת
   const [kinds, setKinds] = useState<Record<string, InvoiceKind>>(() => Object.fromEntries(prev.map((x) => [x.key, x.kind])))
+  // טבלה חדשה: הסוג של הטבלה האחרונה שנשמרה (בכל חודש). בפעם הראשונה: חשבונית מס
+  const [lastKind] = useState(() => Object.values(data.invoices ?? {}).flat().sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.kind)
   const [nos, setNos] = useState<Record<string, string>>(() => Object.fromEntries(prev.map((x) => [x.key, x.no])))
   // הטבלאות של החודש כפי שנשמרו בחלון הזה
   const session = useRef<Invoice[] | null>(null)
@@ -59,6 +61,7 @@ export default function ReportSheet({ ctx, list, onClose, onDone }: { ctx: Ctx; 
 
   return (
     <Sheet
+      esc
       title={`הפקת דיווח · ${depts.length === 1 ? DEPT_LABEL[depts[0]] + ' · ' : ''}${monthLabel(month)}`}
       icon={<FileOutput size={20} />}
       sub={
@@ -82,7 +85,8 @@ export default function ReportSheet({ ctx, list, onClose, onDone }: { ctx: Ctx; 
             dept={b.dept}
             part={b.part}
             parts={b.parts}
-            kind={kinds[b.key]}
+            kind={kinds[b.key] ?? lastKind ?? 'tax'}
+            fromLast={!kinds[b.key] && !!lastKind}
             setKind={(k) => setKinds((x) => ({ ...x, [b.key]: k }))}
             date={date}
             no={nos[b.key] ?? ''}
@@ -110,7 +114,8 @@ type BatchProps = {
   dept: Dept
   part: number
   parts: number
-  kind?: InvoiceKind
+  kind: InvoiceKind
+  fromLast: boolean
   setKind: (k: InvoiceKind) => void
   date: string
   no: string
@@ -122,7 +127,7 @@ type BatchProps = {
   onSaved: () => void
 }
 
-function Batch({ ctx, list, dept, part, parts, kind, setKind, date, no, setNo, noError, noWarn, onRecord, saved, onSaved }: BatchProps) {
+function Batch({ ctx, list, dept, part, parts, kind, fromLast, setKind, date, no, setNo, noError, noWarn, onRecord, saved, onSaved }: BatchProps) {
   const { data, month, wide, toast } = ctx
   const ref = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState(false)
@@ -135,7 +140,7 @@ function Batch({ ctx, list, dept, part, parts, kind, setKind, date, no, setNo, n
   }
   const sum = list.reduce((a, p) => a + amount(p), 0)
   const partName = parts > 1 ? `_חלק${part}` : ''
-  const kindLabel = kind ? KIND_LABEL[kind] : 'חשבונית'
+  const kindLabel = KIND_LABEL[kind]
   const n = no.trim()
   const tableName = `${kindLabel.replace(/ /g, '_')}_${n || 'מספר'}.pdf`
   const folderName = `דיווח_${month}_${dept === 'shikum' ? 'שיקום_נכים' : 'משפחות_שכולות'}${partName}`
@@ -148,7 +153,7 @@ function Batch({ ctx, list, dept, part, parts, kind, setKind, date, no, setNo, n
 
   const save = async () => {
     setTried(true)
-    if (!kind || !date || !n || noError) return
+    if (!date || !n || noError) return
     const inv = { dept, kind, no: n, date, ids: list.map((p) => p.id), total: Math.round(sum * 100) / 100, at: Date.now() }
     if (PROTO) {
       onRecord(inv)
@@ -209,14 +214,13 @@ function Batch({ ctx, list, dept, part, parts, kind, setKind, date, no, setNo, n
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, padding: 16, flexWrap: 'wrap', borderBottom: `1px solid ${c.line}` }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span style={{ fontSize: 13, fontWeight: 600, color: c.ink2 }}>סוג החשבונית</span>
-          <Choice label={`סוג החשבונית של ${DEPT_LABEL[dept]}`} value={kind} onChange={setKind} options={[['tax', KIND_LABEL.tax], ['deal', KIND_LABEL.deal]]} error={tried && !kind} onSurface />
-          {tried && !kind ? (
-            <span role="alert" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500, color: c.danger }}>
-              <CircleAlert size={14} /> צריך לבחור סוג חשבונית
-            </span>
-          ) : (
-            <span style={{ fontSize: 12, color: c.ink3 }}>{kind === 'deal' ? 'חשבונית מס תצא אחרי התשלום' : kind === 'tax' ? 'המע״מ משולם עכשיו' : ''}</span>
-          )}
+          <div style={{ minHeight: 48, display: 'flex', alignItems: 'center' }}>
+            <RadioList label={`סוג החשבונית של ${DEPT_LABEL[dept]}`} value={kind} onChange={setKind} options={[['tax', KIND_LABEL.tax], ['deal', KIND_LABEL.deal]]} />
+          </div>
+          <span style={{ fontSize: 12, color: c.ink3 }}>
+            {fromLast ? 'כמו בטבלה הקודמת · ' : ''}
+            {kind === 'deal' ? 'חשבונית מס תצא אחרי התשלום' : 'המע״מ משולם עכשיו'}
+          </span>
         </div>
         <div style={{ flex: '1 1 200px', maxWidth: 240, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <Field label={`מספר ה${kindLabel}`} value={no} onChange={(v) => setNo(v.replace(/[^\d]/g, ''))} inputMode="numeric" dirLtr error={noErr} hint={undefined} />
