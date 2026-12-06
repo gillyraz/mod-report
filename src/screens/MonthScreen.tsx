@@ -180,6 +180,11 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
     setAskDept(false)
     setSelecting(true)
   }
+  // פס העדכון יודע שבאמצע בחירה, ולא נותן לעדכן עכשיו
+  useEffect(() => {
+    document.body.dataset.selecting = selecting ? '1' : ''
+    return () => void (document.body.dataset.selecting = '')
+  }, [selecting])
   // בתחילת הבחירה העמוד נגלל לרשימת המטופלים, שהם הפוקוס עכשיו
   useEffect(() => {
     if (!selecting || !heroRef.current) return
