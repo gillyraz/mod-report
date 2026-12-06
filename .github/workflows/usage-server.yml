@@ -3,7 +3,7 @@ name: Usage server
 # שרת נתוני השימוש והדשבורד של גילי, ב-Cloudflare (חינם).
 # רץ כשמשהו בתיקייה usage-server משתנה בענף staging. צריך סוד אחד בהגדרות המאגר: CLOUDFLARE_API_TOKEN
 # מזהה החשבון (לא סודי) כתוב בקבצי ה-wrangler
-# פרטי ה-Access של הדשבורד (לא סודיים) כתובים ב-usage-server/wrangler.dashboard.toml
+# סיסמת הדשבורד: סוד DASHBOARD_PASSWORD בהגדרות המאגר (גילי בוחרת אותה)
 on:
   push:
     branches: [staging]
@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
     defaults:
       run:
         working-directory: usage-server
@@ -51,3 +52,11 @@ jobs:
       - name: Deploy dashboard
         if: steps.ok.outputs.go == 'true'
         run: npx wrangler deploy -c wrangler.dashboard.toml
+      - name: Dashboard password
+        if: steps.ok.outputs.go == 'true'
+        run: |
+          if [ -z "$DASHBOARD_PASSWORD" ]; then
+            echo "::notice::DASHBOARD_PASSWORD is not set. The dashboard stays locked for everyone."
+          else
+            printf '%s' "$DASHBOARD_PASSWORD" | npx wrangler secret put DASH_PASSWORD -c wrangler.dashboard.toml
+          fi

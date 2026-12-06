@@ -1,4 +1,4 @@
-# הדשבורד של גילי (מאחורי Cloudflare Access)
+# הדשבורד של גילי (מוגן בסיסמה: סוד DASH_PASSWORD)
 name = "mod-report-dashboard"
 main = "src/dashboard.ts"
 compatibility_date = "2026-11-01"
@@ -6,10 +6,6 @@ compatibility_date = "2026-11-01"
 account_id = "0b50a8d52e0859ec352092029ff0c93e"
 workers_dev = true
 rules = [{ type = "Text", globs = ["**/*.html"], fallthrough = true }]
-
-[vars]
-TEAM_DOMAIN = "REPLACE.cloudflareaccess.com"
-POLICY_AUD = "REPLACE_WITH_ACCESS_AUD"
 
 [[d1_databases]]
 binding = "DB"
