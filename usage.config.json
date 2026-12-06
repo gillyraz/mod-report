@@ -1,4 +1,4 @@
 {
   "//": "כתובת שרת נתוני השימוש (usage-server). ריקה = הכלי לא שולח כלום. מתמלאת אחרי שהשרת עולה ל-Cloudflare.",
-  "url": ""
+  "url": "https://mod-report-usage.gillyraz.workers.dev"
 }
