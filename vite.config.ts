@@ -15,6 +15,12 @@ export default defineConfig({
   plugins: [
     react(),
     proto && viteSingleFile(),
+    // בגרסת ההדגמה אין service worker, אז גם אין עדכונים: פס העדכון לא מופיע
+    proto && {
+      name: 'no-pwa-register',
+      resolveId: (id: string) => (id === 'virtual:pwa-register' ? '\0no-pwa-register' : undefined),
+      load: (id: string) => (id === '\0no-pwa-register' ? 'export const registerSW = () => () => {}' : undefined),
+    },
     proto && {
       name: 'proto-html',
       transformIndexHtml: (html: string) => html.replace(', viewport-fit=cover', '').replace(/<link rel="icon"[^>]*>/, ''),
@@ -38,7 +44,8 @@ export default defineConfig({
       transformIndexHtml: (html: string) => html.replace('<title>', '<title>סביבת בדיקה · '),
     },
     !proto && VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['favicon.svg'],
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,woff2,mjs}'],
