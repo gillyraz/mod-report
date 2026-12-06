@@ -241,7 +241,7 @@ export function Badge({ tone, children, title }: { tone: 'ok' | 'warn' | 'muted'
 }
 
 /** חלון: בדסקטופ במרכז, בנייד כגיליון מלמטה. נסגר רק מהכפתורים שלו */
-export function Sheet({ title, sub, icon, onClose, children, footer, wide, tone, light, esc }: { title: string; sub?: ReactNode; icon?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; tone?: 'danger'; /** חלון בחירה קצר: בלי X, נסגר גם בלחיצה מחוץ לחלון */ light?: boolean; /** חלון עם X שנסגר גם ב-Esc */ esc?: boolean }) {
+export function Sheet({ title, sub, icon, onClose, children, footer, wide, tone, light }: { title: string; sub?: ReactNode; icon?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; tone?: 'danger'; /** חלון בחירה קצר: בלי X, נסגר גם בלחיצה מחוץ לחלון */ light?: boolean }) {
   const desk = useWide(700)
   // המסך שמאחורי החלון לא נגלל כל עוד החלון פתוח
   useEffect(() => {
@@ -255,13 +255,12 @@ export function Sheet({ title, sub, icon, onClose, children, footer, wide, tone,
       document.body.style.paddingInlineEnd = ''
     }
   }, [])
-  // חלון בחירה קצר נסגר גם ב-Esc
+  // כל חלון נסגר ב-Esc, בדיוק כמו בלחיצה על X או "ביטול"
   useEffect(() => {
-    if (!light && !esc) return
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && onClose()
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
-  }, [light, esc, onClose])
+  }, [onClose])
   // הצללה כשיש עוד תוכן לגלול
   const bodyRef = useRef<HTMLDivElement>(null)
   const innerRef = useRef<HTMLDivElement>(null)
