@@ -2,6 +2,8 @@
 name = "mod-report-dashboard"
 main = "src/dashboard.ts"
 compatibility_date = "2026-11-01"
+# מזהה החשבון ב-Cloudflare (לא סודי)
+account_id = "0b50a8d52e0859ec352092029ff0c93e"
 workers_dev = true
 rules = [{ type = "Text", globs = ["**/*.html"], fallthrough = true }]
 

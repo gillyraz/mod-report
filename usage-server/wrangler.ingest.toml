@@ -2,6 +2,8 @@
 name = "mod-report-usage"
 main = "src/ingest.ts"
 compatibility_date = "2026-11-01"
+# מזהה החשבון ב-Cloudflare (לא סודי)
+account_id = "0b50a8d52e0859ec352092029ff0c93e"
 workers_dev = true
 
 [vars]
