@@ -47,6 +47,8 @@ export type Settings = {
   tableAmount: 'total' | 'beforeVat'
   therapistName: string
   lockMinutes: number // נעילה אוטומטית אחרי כמה דקות בלי שימוש
+  installId?: string // מזהה אקראי של המחשב לנתוני השימוש (בלי שם ובלי מייל)
+  usageOff?: boolean // שליחת נתוני שימוש כבויה
 }
 
 export type Scan = {

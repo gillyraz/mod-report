@@ -12,6 +12,7 @@ import ScanSheet from './ScanSheet'
 import { Avatar, MonthSwitcher, PageBar } from './parts'
 import PatientForm from './PatientForm'
 import ReportSheet from './ReportSheet'
+import { report, track } from '../usage'
 import { DeptTag, expiryOf } from './deptParts'
 import { daysLeft, fmtDate } from '../model'
 import Tour from './Tour'
@@ -61,6 +62,10 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
   // וגם כל הפרטים שלו מלאים (מספר תיק, הפנייה וסכום)
   const canReport = (id: string) => hasSessions(entries[id]) && hasScan(id) && !incomplete(id)
   const eligible = patients.filter((p) => canReport(p.id))
+  // כמה מטופלים יש בחודש (מספר בלבד, לנתוני השימוש)
+  const withSessions = patients.filter((p) => hasSessions(entries[p.id])).length
+  // יציאה מהעמוד באמצע הפקה = דיווח שלא הושלם
+  useEffect(() => () => report.abandon(), [])
   // הטבלה של החודש: מתי נשמרה, ואם הנתונים השתנו מאז
   const sumOf = (ids: string[]) => ids.reduce((a, id) => {
     const p = data.patients.find((x) => x.id === id)
@@ -73,17 +78,22 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
     const x = invoices.find((v) => v.key === key)
     if (x) toast(paid ? `${KIND_LABEL[x.kind]} ${x.no} סומנה כשולמה` : `הסימון בוטל`)
     // גשם מטבעות בכל סימון כשולם (לא בביטול)
+    if (paid && x && !x.paidAt) track('paid_marked')
     if (paid && x && !x.paidAt && claimCoinRain()) window.dispatchEvent(new Event('coin-rain'))
   }
   const repChanged = !!rep && (Math.abs(sumOf(rep.ids) - rep.total) > 0.005 || rep.ids.some((id) => !canReport(id)))
   const notIn = rep ? eligible.filter((p) => !rep.ids.includes(p.id)).length : 0
 
-  const setEntry = (pid: string, fn: (e: Entry) => Entry) =>
-    setData((d) => {
+  const setEntry = (pid: string, fn: (e: Entry) => Entry) => {
+    const before = entries[pid] ?? { signed: 0, cancelled: 0 }
+    const after = fn(before)
+    if (after.signed !== before.signed || after.cancelled !== before.cancelled) track('sessions_update')
+    return setData((d) => {
       const m = d.months[month] ?? {}
       const cur = m[pid] ?? { signed: 0, cancelled: 0 }
       return { ...d, months: { ...d.months, [month]: { ...m, [pid]: fn(cur) } } }
     })
+  }
 
   const assignedIds = new Set(Object.values(entries).map((e) => e.scanId).filter(Boolean))
   const unassigned = scans.filter((x) => x.month === month && !assignedIds.has(x.id))
@@ -112,11 +122,13 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
     setScans((s0) => [...s0, ...made])
     setBusy(false)
     if (forPatient) {
+      track('scan_attach')
       attach(forPatient, made[0].id)
       toast('הסריקה צורפה')
       return
     }
     let auto = 0
+    track('scans_picked', { n: made.length })
     for (const x of made) {
       const p = guess(x.name)
       if (p) {
@@ -124,6 +136,7 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
         auto++
       }
     }
+    if (auto) track('scans_saved', { auto, manual: 0, deleted: 0 })
     if (auto === made.length) toast(auto === 1 ? 'הסריקה שויכה אוטומטית לפי שם הקובץ' : `${auto} סריקות שויכו אוטומטית לפי שם הקובץ`)
     else setAssigning(true)
   }
@@ -175,6 +188,9 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
   const canPick = (id: string) => canReport(id) && inDept(id)
   const pickable = eligible.filter((p) => inDept(p.id))
   const startSelect = (d: 'both' | Dept, only?: string[]) => {
+    if (!report.active) report.start(withSessions, 'select')
+    track('report_dept', { depts: d === 'both' ? 2 : 1 })
+    report.step('select')
     setDeptPick(d)
     setPicked(new Set(eligible.map((p) => p.id).filter((id) => inDept(id, d) && (!only || only.includes(id)))))
     setAskDept(false)
@@ -211,8 +227,9 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
     <PatientForm
       others={data.patients}
       month={month}
-      onClose={() => setAdding(false)}
+      onClose={() => (track('patient_form_cancel'), setAdding(false))}
       onSave={(p) => {
+        track('patient_added')
         setData((d) => ({ ...d, patients: [...d.patients, p] }))
         setAdding(false)
         setFlash(p.id)
@@ -229,6 +246,7 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
       patient={fixing}
       onClose={() => setFixing(null)}
       onSave={(p) => {
+        track('patient_edit')
         setData((d) => updatePatient(d, p, month))
         setFixing(null)
         toast('הפרטים נשמרו')
@@ -288,14 +306,27 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
   const readyList = shown.filter((p) => canReport(p.id))
   const needList = shown.filter((p) => !canReport(p.id))
 
+  // בתחילת ההפקה: כמה מטופלים נבחרו, וכמה לא יכלו להיכנס ולמה
+  const toReport = () => {
+    const inD = patients.filter((p) => inDept(p.id) || !p.dept)
+    track('report_patients', {
+      n: picked.size,
+      no_sessions: inD.filter((p) => !hasSessions(entries[p.id])).length,
+      no_scan: inD.filter((p) => hasSessions(entries[p.id]) && !hasScan(p.id)).length,
+      missing: inD.filter((p) => incomplete(p.id)).length,
+      expired: inD.filter((p) => picked.has(p.id) && !!p.validUntil && daysLeft(p.validUntil) < 0).length,
+    })
+    report.step('invoice')
+    setReporting(patients.filter((p) => picked.has(p.id)))
+  }
   const deptName = deptPick === 'both' ? 'שני האגפים' : DEPT_LABEL[deptPick]
   const pickedText = picked.size === 1 ? 'נבחר מטופל אחד' : `נבחרו ${picked.size} מטופלים`
   const selectActions = (
     <>
-      <Button kind="primary" icon={<FileOutput size={18} />} disabled={!picked.size} onClick={() => setReporting(patients.filter((p) => picked.has(p.id)))}>
+      <Button kind="primary" icon={<FileOutput size={18} />} disabled={!picked.size} onClick={toReport}>
         הפקת הטבלה
       </Button>
-      <Button kind="secondary" onClick={() => setSelecting(false)}>
+      <Button kind="secondary" onClick={() => (report.abandon(), setSelecting(false))}>
         ביטול
       </Button>
     </>
@@ -304,9 +335,14 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
   // רק אגפים שיש בהם מטופלים מוכנים. ״שני האגפים״ רק כשבשניהם יש. אגף יחיד: מדלגים על השאלה
   const deptOpts = (['shikum', 'family'] as const).filter((d) => readyIn(d) > 0)
   const pickOpts: ('both' | Dept)[] = deptOpts.length === 2 ? ['both', ...deptOpts] : deptOpts
-  const askOrStart = () => (deptOpts.length === 1 ? startSelect(deptOpts[0]) : setAskDept(true))
+  const askOrStart = () => {
+    report.start(withSessions, deptOpts.length === 1 ? 'select' : 'dept')
+    if (deptOpts.length === 1) startSelect(deptOpts[0])
+    else setAskDept(true)
+  }
+  const closeDept = () => (report.abandon(), setAskDept(false))
   const deptSheet = askDept && (
-    <Sheet title="הפקת דיווח" icon={<FileOutput size={20} />} sub="לאיזה אגף מפיקים את הטבלה?" light onClose={() => setAskDept(false)} footer={<Button kind="secondary" onClick={() => setAskDept(false)} style={{ marginInlineStart: 'auto' }}>ביטול</Button>}>
+    <Sheet title="הפקת דיווח" icon={<FileOutput size={20} />} sub="לאיזה אגף מפיקים את הטבלה?" light onClose={closeDept} footer={<Button kind="secondary" onClick={closeDept} style={{ marginInlineStart: 'auto' }}>ביטול</Button>}>
       <div role="list" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {pickOpts.map((d) => {
           const n = readyIn(d)
@@ -642,6 +678,7 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
             const pairs = Object.entries(choices).filter(([, v]) => v !== 'delete')
             for (const [sid, pid] of pairs) attach(pid, sid)
             if (del.length) setScans((s0) => s0.filter((x) => !del.includes(x.id)))
+            track('scans_saved', { auto: 0, manual: pairs.length, deleted: del.length })
             setAssigning(false)
             const left = unassigned.length - pairs.length - del.length
             toast(left > 0 ? `${left === 1 ? 'סריקה אחת עדיין ממתינה' : `${left} סריקות עדיין ממתינות`} לשיוך` : 'כל הסריקות שויכו')
@@ -683,7 +720,7 @@ export default function MonthScreen({ ctx }: { ctx: Ctx }) {
         <ReportSheet
           ctx={ctx}
           list={reporting}
-          onClose={() => setReporting(null)}
+          onClose={() => (report.step('select'), setReporting(null))}
           onDone={() => {
             // דיווח לאגף אחד לא מוחק את מה שכבר דווח לאגף השני
             const depts = new Set(reporting.map((p) => p.dept))
