@@ -4,6 +4,7 @@ import { CoinRain } from './screens/CoinRain'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarDays, Lock, Settings as SettingsIcon, ShieldCheck, Users } from 'lucide-react'
 import { c, EASE, Toast, useWide } from './ui'
+import { UpdateBar } from './UpdateBar'
 import { monthKey, type Data, type Scan } from './model'
 import * as vault from './vault'
 import Gate from './screens/Gate'
@@ -191,6 +192,7 @@ export default function App() {
         {PROTO && <ProtoBar patients={data.patients} />}
         {stagingBar}
         <header ref={headerRef} style={{ position: 'sticky', top: 0, zIndex: 20, background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', borderBottom: '1px solid rgba(230,235,243,0.9)' }}>
+          <UpdateBar wide />
           <div style={{ maxWidth: 1184, margin: '0 auto', height: 64, padding: '0 32px', display: 'flex', alignItems: 'center', gap: 40 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <img src={logo} alt="" width={36} height={36} style={{ borderRadius: 12, boxShadow: '0 4px 10px -4px rgba(69,102,232,0.6)' }} />
@@ -235,6 +237,7 @@ export default function App() {
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       {stagingBar}
       <header style={{ position: 'sticky', top: 0, zIndex: 20, background: c.primary, color: '#fff' }}>
+        <UpdateBar wide={false} />
         <div style={{ height: 64, padding: '0 16px', display: 'flex', alignItems: 'center', gap: 8 }}>
           <img src={logo} alt="" width={32} height={32} style={{ borderRadius: 8, boxShadow: '0 0 0 1px rgba(255,255,255,0.25)' }} />
           <span style={{ fontSize: 17, fontWeight: 600 }}>דיווח חודשי</span>
