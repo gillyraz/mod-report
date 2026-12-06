@@ -3,8 +3,7 @@ name: Usage server
 # שרת נתוני השימוש והדשבורד של גילי, ב-Cloudflare (חינם).
 # רץ כשמשהו בתיקייה usage-server משתנה בענף staging. צריך שני סודות בהגדרות המאגר:
 #   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
-# ושני משתנים (אחרי הפעלת Cloudflare Access על הדשבורד):
-#   ACCESS_TEAM (למשל gili.cloudflareaccess.com), ACCESS_AUD
+# פרטי ה-Access של הדשבורד (לא סודיים) כתובים ב-usage-server/wrangler.dashboard.toml
 on:
   push:
     branches: [staging]
@@ -52,4 +51,4 @@ jobs:
         run: npx wrangler deploy -c wrangler.ingest.toml --var ORIGINS:https://gillyraz.github.io
       - name: Deploy dashboard
         if: steps.ok.outputs.go == 'true'
-        run: npx wrangler deploy -c wrangler.dashboard.toml --var TEAM_DOMAIN:${{ vars.ACCESS_TEAM }} --var POLICY_AUD:${{ vars.ACCESS_AUD }}
+        run: npx wrangler deploy -c wrangler.dashboard.toml
