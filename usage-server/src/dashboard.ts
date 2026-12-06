@@ -1,52 +1,61 @@
 import page from './dashboard.html'
 
+import login from './login.html'
+
 /*
- * הדשבורד של גילי. מוגן ב-Cloudflare Access: רק המייל שלה מקבל קוד כניסה.
- * בנוסף לשער של Access, כל בקשה נבדקת כאן: חייב להיות אסימון Access תקף לאפליקציה הזו.
+ * הדשבורד של גילי. מוגן בסיסמה שרק היא יודעת (סוד DASH_PASSWORD ב-Cloudflare, מגיע מסוד DASHBOARD_PASSWORD ב-GitHub).
+ * אחרי כניסה נשמרת עוגייה חתומה ל-30 יום. בלי סיסמה מוגדרת, אף אחד לא נכנס.
  */
-type Env = { DB: D1Database; TEAM_DOMAIN: string; POLICY_AUD: string; DEV?: string }
+type Env = { DB: D1Database; DASH_PASSWORD?: string; DEV?: string }
 
 const ID = /^[0-9A-F]{4}-[0-9A-F]{4}$/
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
+const DAYS = 30
+const enc = new TextEncoder()
+const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
 
-// ---------- בדיקת האסימון של Cloudflare Access ----------
-let keys: { at: number; list: (JsonWebKey & { kid: string })[] } | null = null
-const b64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)), (ch) => ch.charCodeAt(0))
-
+async function sign(env: Env, msg: string) {
+  const key = await crypto.subtle.importKey('raw', enc.encode('mod-report-dashboard:' + env.DASH_PASSWORD), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  return hex(await crypto.subtle.sign('HMAC', key, enc.encode(msg)))
+}
+// השוואה בזמן קבוע
+function same(a: string, b: string) {
+  const x = enc.encode(a), y = enc.encode(b)
+  let d = x.length ^ y.length
+  for (let i = 0; i < Math.max(x.length, y.length); i++) d |= (x[i] ?? 0) ^ (y[i] ?? 0)
+  return d === 0
+}
 async function allowed(req: Request, env: Env): Promise<boolean> {
   if (env.DEV === '1') return true
-  if (!env.TEAM_DOMAIN || !env.POLICY_AUD) return false
-  const jwt = req.headers.get('cf-access-jwt-assertion')
-  if (!jwt) return false
-  const [h, p, s] = jwt.split('.')
-  if (!h || !p || !s) return false
-  try {
-    const head = JSON.parse(new TextDecoder().decode(b64(h)))
-    const claims = JSON.parse(new TextDecoder().decode(b64(p)))
-    const team = `https://${env.TEAM_DOMAIN}`
-    if (claims.iss !== team) return false
-    const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud]
-    if (!aud.includes(env.POLICY_AUD)) return false
-    if (!(claims.exp * 1000 > Date.now())) return false
-    if (!keys || Date.now() - keys.at > 3600_000) {
-      const r = await fetch(`${team}/cdn-cgi/access/certs`)
-      keys = { at: Date.now(), list: (await r.json<{ keys: (JsonWebKey & { kid: string })[] }>()).keys }
-    }
-    const jwk = keys.list.find((k) => k.kid === head.kid)
-    if (!jwk || head.alg !== 'RS256') return false
-    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify'])
-    return await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64(s), new TextEncoder().encode(`${h}.${p}`))
-  } catch {
-    return false
-  }
+  if (!env.DASH_PASSWORD) return false
+  const m = /(?:^|;\s*)s=(\d+)\.([0-9a-f]{64})/.exec(req.headers.get('cookie') ?? '')
+  if (!m || Number(m[1]) < Date.now()) return false
+  return same(m[2], await sign(env, m[1]))
 }
+const html = (body: string, status = 200, extra: Record<string, string> = {}) =>
+  new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', ...extra } })
+const loginPage = (error: string, status = 200) => html(login.replace('<!--error-->', error), status)
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
-    if (!(await allowed(req, env))) return new Response('אין גישה', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8' } })
     const url = new URL(req.url)
-    if (url.pathname === '/' && req.method === 'GET')
-      return new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' } })
+    if (url.pathname === '/login' && req.method === 'POST') {
+      const pw = String((await req.formData().catch(() => null))?.get('password') ?? '')
+      if (!env.DASH_PASSWORD) return loginPage('<p class="err" role="alert">עדיין לא הוגדרה סיסמה לדשבורד</p>', 503)
+      if (!same(pw, env.DASH_PASSWORD)) {
+        await new Promise((r) => setTimeout(r, 1000)) // מאט ניחושים
+        return loginPage('<p class="err" role="alert">הסיסמה לא נכונה</p>', 401)
+      }
+      const exp = String(Date.now() + DAYS * 86400_000)
+      return new Response(null, { status: 303, headers: { location: '/', 'set-cookie': `s=${exp}.${await sign(env, exp)}; Path=/; Max-Age=${DAYS * 86400}; HttpOnly; Secure; SameSite=Strict` } })
+    }
+    if (url.pathname === '/logout')
+      return new Response(null, { status: 303, headers: { location: '/', 'set-cookie': 's=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict' } })
+    if (!(await allowed(req, env))) {
+      if (url.pathname === '/' && req.method === 'GET') return loginPage('')
+      return json({ error: 'login' }, 401)
+    }
+    if (url.pathname === '/' && req.method === 'GET') return html(page)
 
     // כל האירועים מתקופה, לסביבה אחת. הכמויות קטנות, אז החישובים נעשים בדפדפן
     if (url.pathname === '/api/data' && req.method === 'GET') {
