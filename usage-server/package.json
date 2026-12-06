@@ -1,0 +1,14 @@
+{
+  "name": "mod-report-usage-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:ingest": "wrangler dev -c wrangler.ingest.toml --port 8787 --persist-to .wrangler/state",
+    "dev:dashboard": "wrangler dev -c wrangler.dashboard.toml --port 8788 --persist-to .wrangler/state --var DEV:1",
+    "db:local": "wrangler d1 execute mod-report-usage --local --persist-to .wrangler/state -c wrangler.ingest.toml --file schema.sql"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "wrangler": "^4.171.0"
+  }
+}

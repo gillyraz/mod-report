@@ -1,0 +1,13 @@
+# שרת קליטת נתוני השימוש (פתוח, מקבל רק את הרשימה הסגורה)
+name = "mod-report-usage"
+main = "src/ingest.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+ORIGINS = "https://gillyraz.github.io,http://localhost:5199"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mod-report-usage"
+database_id = "REPLACE_WITH_D1_ID"

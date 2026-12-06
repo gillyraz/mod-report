@@ -1,4 +1,5 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { track } from '../usage'
 import { STAGING } from '../env'
 import { AlertCircle, Check, Clock, Copy, ExternalLink, ScanLine, LockOpen, Eye, EyeOff, FileText, FolderOpen, KeyRound, Lock, ShieldCheck, Sheet, Users } from 'lucide-react'
 import logo from '../../public/favicon.svg'
@@ -19,10 +20,15 @@ export default function Gate({ boot, wide, onOpen }: { boot: vault.Boot; wide: b
   const [note, setNote] = useState<string>()
 
   const [refused, setRefused] = useState<'cancel' | 'denied'>()
+  // נתוני שימוש: משפך הפתיחה הראשונה
+  useEffect(() => void (boot.state === 'setup' && !phone && track('first_step', { step: 'welcome' })), [boot.state, phone])
   const pick = async () => {
     setNote(undefined)
     setRefused(undefined)
     const r = await vault.pickFolder()
+    if (r.ok || r.reason === 'denied') track('first_step', { step: 'folder' })
+    if (r.ok) track('first_step', { step: 'permission' })
+    else if (r.reason === 'denied') track('perm_denied')
     if (!r.ok) {
       if (r.reason === 'unsupported') return setNote('הדפדפן הזה לא מאפשר לבחור תיקייה. כדאי לפתוח את הכלי בכרום במחשב.')
       if (r.reason === 'production') return setStep({ s: 'folder' }), setNote('בתיקייה הזו שמור המידע האמיתי, ולכן סביבת הבדיקה לא פותחת אותה. בוחרים תיקייה ריקה אחרת.')
@@ -46,7 +52,7 @@ export default function Gate({ boot, wide, onOpen }: { boot: vault.Boot; wide: b
           {wide && (
             <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: c.ink3, height: 32, padding: '0 12px', borderRadius: 999, background: c.okSurf }}>
               <ShieldCheck size={15} style={{ color: c.ok }} />
-              המידע נשמר רק במחשב הזה
+              פרטי המטופלים נשמרים רק במחשב הזה
             </span>
           )}
         </div>
@@ -54,7 +60,7 @@ export default function Gate({ boot, wide, onOpen }: { boot: vault.Boot; wide: b
       <main style={{ flex: 1, padding: wide ? '24px 32px 48px' : '24px 16px', display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
         {phone && <PhoneStep />}
         {!phone && step.s === 'folder' && <FolderStep wide={wide} onPick={pick} note={note} refused={refused} />}
-        {!phone && step.s === 'password' && <PasswordStep wide={wide} label={step.label} folders={folders} onBack={() => (setNote(undefined), setStep({ s: 'folder' }))} onOpen={onOpen} />}
+        {!phone && step.s === 'password' && <PasswordStep wide={wide} label={step.label} folders={folders} onBack={() => (setNote(undefined), setStep({ s: 'folder' }))} onOpen={(o) => (track('first_step', { step: 'password' }), onOpen(o))} />}
         {!phone && step.s === 'unlock' && <UnlockStep wide={wide} label={step.label} note={note} needsPermission={step.needsPermission} onOpen={onOpen} onOther={folders ? pick : undefined} />}
       </main>
     </div>

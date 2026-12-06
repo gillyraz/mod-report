@@ -1,0 +1,15 @@
+# הדשבורד של גילי (מאחורי Cloudflare Access)
+name = "mod-report-dashboard"
+main = "src/dashboard.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+rules = [{ type = "Text", globs = ["**/*.html"], fallthrough = true }]
+
+[vars]
+TEAM_DOMAIN = "REPLACE.cloudflareaccess.com"
+POLICY_AUD = "REPLACE_WITH_ACCESS_AUD"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mod-report-usage"
+database_id = "REPLACE_WITH_D1_ID"
