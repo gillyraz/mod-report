@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { track } from '../usage'
 import { AlertCircle, CheckCircle2, CircleAlert, Download, FileSpreadsheet, RefreshCw, UserPlus } from 'lucide-react'
 import type { Ctx } from '../App'
 import { Button, c, Sheet } from '../ui'
@@ -23,6 +24,7 @@ export default function ImportSheet({ ctx, onClose, onDone }: { ctx: Ctx; onClos
   // האגף של המטופלים: לפי העמודה בקובץ, אגף אחד לכולם, או בחירה לכל מטופל אחר כך. אין ברירת מחדל כשאין עמודה
   const [deptMode, setDeptMode] = useState<DeptMode>()
   const [tried, setTried] = useState(false)
+  useEffect(() => track('import_open'), [])
 
   const read = async (f: File | undefined) => {
     if (!f) return
@@ -30,6 +32,8 @@ export default function ImportSheet({ ctx, onClose, onDone }: { ctx: Ctx; onClos
     const r = await readPatientsFile(f, data.patients)
     setBusy(false)
     setFile(f.name)
+    if (r.ok) track('import_file', { rows: r.rows.length, good: r.rows.filter((x) => !x.problem).length, bad: r.rows.filter((x) => x.problem).length, dup: r.rows.filter((x) => x.dup).length, no_name: r.rows.filter((x) => !x.name).length })
+    else track('import_file', { rows: 0, good: 0, bad: 0 })
     if (r.ok) (setRows(r.rows), setError(undefined), setHasDept(r.hasDept), setDeptMode(r.hasDept ? 'file' : undefined), setTried(false))
     else (setRows(undefined), setError(r.error))
   }
@@ -48,6 +52,7 @@ export default function ImportSheet({ ctx, onClose, onDone }: { ctx: Ctx; onClos
     const now = Date.now()
     const add: Patient[] = good.map((r, i) => ({ id: uid(), name: r.name, fileNo: r.fileNo, referralNo: r.referralNo, rate: r.rate, addedAt: now + i, dept: r.dept, validUntil: r.validUntil }))
     setData((d) => ({ ...d, patients: [...d.patients, ...add] }))
+    track('import_saved', { n: add.length })
     toast(add.length === 1 ? 'מטופל אחד נוסף. עכשיו מזינים מפגשים ומצרפים סריקה.' : `${add.length} מטופלים נוספו. עכשיו מזינים מפגשים ומצרפים סריקות.`)
     onDone?.(add.map((p) => p.id))
     onClose()

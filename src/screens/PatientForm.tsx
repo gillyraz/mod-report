@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { track } from '../usage'
 import { Archive, ArchiveRestore, CalendarPlus, CircleAlert, UserPen, UserPlus } from 'lucide-react'
 import { Button, c, Field, Sheet } from '../ui'
 import { daysLeft, fmtDate, monthLabel, uid, type Dept, type Patient } from '../model'
@@ -40,6 +41,13 @@ export default function PatientForm({
   const dateBad = wasExpired && (!validUntil || daysLeft(validUntil) < 0)
   const refBad = wasExpired && referralNo.trim() === patient!.referralNo
   const err = (bad: boolean, msg: string) => (show && bad ? msg : undefined)
+
+  // נתוני שימוש: פתיחת טופס מטופל חדש, ומתי כל השדות מולאו (פעם אחת)
+  const filled = useRef(false)
+  useEffect(() => void (!patient && track('patient_form_open')), [patient])
+  useEffect(() => {
+    if (!patient && !filled.current && !missing.length) (filled.current = true), track('patient_form_filled')
+  })
 
   const submit = () => {
     setTried(true)

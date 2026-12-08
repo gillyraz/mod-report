@@ -1,0 +1,62 @@
+name: Usage server
+
+# שרת נתוני השימוש והדשבורד של גילי, ב-Cloudflare (חינם).
+# רץ כשמשהו בתיקייה usage-server משתנה בענף staging. צריך סוד אחד בהגדרות המאגר: CLOUDFLARE_API_TOKEN
+# מזהה החשבון (לא סודי) כתוב בקבצי ה-wrangler
+# סיסמת הדשבורד: סוד DASHBOARD_PASSWORD בהגדרות המאגר (גילי בוחרת אותה)
+on:
+  push:
+    branches: [staging]
+    paths: ['usage-server/**', 'src/usageEvents.ts', '.github/workflows/usage-server.yml']
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+    defaults:
+      run:
+        working-directory: usage-server
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        id: ok
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::notice::Cloudflare secrets are not set yet. Nothing deployed."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.ok.outputs.go == 'true'
+        with:
+          node-version: 22
+      - if: steps.ok.outputs.go == 'true'
+        run: npm ci
+      - name: Database
+        if: steps.ok.outputs.go == 'true'
+        run: |
+          ID=$(npx wrangler d1 list --json -c wrangler.ingest.toml | node -e "const l=JSON.parse(require('fs').readFileSync(0,'utf8'));const d=l.find(x=>x.name==='mod-report-usage');console.log(d?d.uuid:'')")
+          if [ -z "$ID" ]; then
+            npx wrangler d1 create mod-report-usage -c wrangler.ingest.toml
+            ID=$(npx wrangler d1 list --json -c wrangler.ingest.toml | node -e "const l=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(l.find(x=>x.name==='mod-report-usage').uuid)")
+          fi
+          sed -i "s/REPLACE_WITH_D1_ID/$ID/" wrangler.ingest.toml wrangler.dashboard.toml
+          npx wrangler d1 execute mod-report-usage --remote -c wrangler.ingest.toml --file schema.sql
+      - name: Deploy ingest
+        if: steps.ok.outputs.go == 'true'
+        run: npx wrangler deploy -c wrangler.ingest.toml --var ORIGINS:https://gillyraz.github.io
+      - name: Deploy dashboard
+        if: steps.ok.outputs.go == 'true'
+        run: npx wrangler deploy -c wrangler.dashboard.toml
+      - name: Dashboard password
+        if: steps.ok.outputs.go == 'true'
+        run: |
+          if [ -z "$DASHBOARD_PASSWORD" ]; then
+            echo "::notice::DASHBOARD_PASSWORD is not set. The dashboard stays locked for everyone."
+          else
+            printf '%s' "$DASHBOARD_PASSWORD" | npx wrangler secret put DASH_PASSWORD -c wrangler.dashboard.toml
+          fi

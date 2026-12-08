@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Lightbulb, X } from 'lucide-react'
 import { Button, c, EASE } from '../ui'
 import { lsKey } from '../env'
+import { track } from '../usage'
 
 /** ההסבר על עמוד החודש: 4 בועות. בכניסה הבאה הוא מופיע מכווץ, ו-X מסתיר אותו לתמיד */
 const KEY = lsKey('mod-report:tour')
@@ -50,6 +51,7 @@ function find(name: string) {
 export default function Tour({ ready, headerH }: { ready: boolean; headerH: number }) {
   const [state, setState] = useState<State>(read)
   const [step, setStep] = useState<number | null>(null)
+  useEffect(() => void (step !== null && track('tour_step', { step: step + 1 })), [step])
   // הגרסה המכווצת: רק אם ההסבר כבר הוצג בכניסה קודמת
   const [pill] = useState(() => read() === 'seen' && !ranThisVisit)
 
@@ -79,7 +81,7 @@ export default function Tour({ ready, headerH }: { ready: boolean; headerH: numb
 
   return (
     <>
-      {step !== null && <Spotlight step={step} headerH={headerH} onNext={() => (step + 1 < STEPS.length ? setStep(step + 1) : close())} onSkip={close} />}
+      {step !== null && <Spotlight step={step} headerH={headerH} onNext={() => (step + 1 < STEPS.length ? setStep(step + 1) : (track('tour_done'), close()))} onSkip={() => (track('tour_skip', { step: step + 1 }), close())} />}
       {step === null && pill && state === 'seen' && ready && <Collapsed onOpen={() => setStep(0)} onHide={hide} />}
     </>
   )

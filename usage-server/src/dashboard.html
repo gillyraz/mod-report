@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="he">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>שימוש בכלי ״דיווח חודשי״</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Hebrew:wght@400;500;600&display=swap" />
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; font-family: 'IBM Plex Sans Hebrew', system-ui, sans-serif; background: #F6F8FD; color: #101828 }
+  .top { height: 64px; background: #fff; border-bottom: 1px solid #E6EBF3; position: sticky; top: 0; z-index: 5 }
+  .top > div { max-width: 1184px; margin: 0 auto; height: 100%; padding: 0 32px; display: flex; align-items: center; gap: 12px }
+  .logo { width: 36px; height: 36px; border-radius: 10px; background: #4566E8; display: grid; place-items: center }
+  .wrap { max-width: 1184px; margin: 0 auto; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 24px }
+  .card { background: #fff; border-radius: 20px; box-shadow: 0 0 0 1px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.04) }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 24px; min-height: 64px; flex-wrap: wrap }
+  .seg { display: flex; background: #F2F5FB; border-radius: 10px; padding: 4px; gap: 4px }
+  .seg button { font: inherit; border: 0; background: transparent; padding: 6px 14px; border-radius: 8px; font-size: 14px; color: #475467; cursor: pointer; transition: background 200ms cubic-bezier(0.16,1,0.3,1) }
+  .seg button[aria-pressed="true"] { background: #4566E8; color: #fff; font-weight: 500 }
+  select, input[type=text] { font: inherit; height: 40px; padding: 0 12px; border: 1px solid #D3DAE6; border-radius: 10px; background: #fff; font-size: 14px; color: #101828 }
+  select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid #4566E8; outline-offset: 2px }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px }
+  .kpi { padding: 20px 24px } .kpi .l { font-size: 14px; color: #667085 } .kpi .v { font-size: 32px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums } .kpi .s { font-size: 13px; color: #667085; margin-top: 2px }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px }
+  .full { grid-column: 1 / -1 }
+  h2 { font-size: 17px; font-weight: 600; margin: 0 } .sub { font-size: 13px; color: #667085; margin-top: 2px }
+  .pane { padding: 24px; display: flex; flex-direction: column; gap: 16px }
+  .row { display: grid; grid-template-columns: 170px 1fr 56px; align-items: center; gap: 12px; font-size: 14px }
+  .frow { display: grid; grid-template-columns: 170px 1fr 48px 48px; align-items: center; gap: 12px; font-size: 14px }
+  .track { height: 12px; background: #F2F5FB; border-radius: 6px; overflow: hidden } .fill { height: 100%; background: #4566E8; border-radius: 6px; min-width: 2px }
+  .num { text-align: left; font-variant-numeric: tabular-nums; font-weight: 500 }
+  .pct { font-size: 13px; color: #667085; text-align: left; font-variant-numeric: tabular-nums } .drop { color: #A15C07; font-weight: 500 }
+  .note { font-size: 13px; color: #667085 } .empty { font-size: 14px; color: #98A2B3; padding: 8px 0 }
+  .sec { display: flex; align-items: baseline; gap: 12px; margin-top: 8px } .sec h3 { margin: 0; font-size: 20px; font-weight: 600 } .sec span { font-size: 14px; color: #667085 }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 8px } .tile { background: #F2F5FB; border-radius: 12px; padding: 16px }
+  .tile .v { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums } .tile .l { font-size: 14px; color: #475467 }
+  .stack { display: flex; height: 12px; border-radius: 6px; overflow: hidden; gap: 2px; background: #F2F5FB }
+  .stack > div { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden }
+  .leg { display: flex; gap: 16px; font-size: 13px; color: #475467; flex-wrap: wrap } .leg b { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 6px }
+  .cols { display: flex; align-items: flex-end; gap: 20px; min-height: 150px; padding-top: 20px }
+  .col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px }
+  .pair { display: flex; gap: 6px; align-items: flex-end; height: 120px }
+  .pair i { display: flex; justify-content: center; width: 28px; border-radius: 4px 4px 0 0; position: relative; font-style: normal; min-height: 2px }
+  .pair i::before { content: attr(data-v); position: absolute; top: -20px; font-size: 13px; font-weight: 500; color: #475467 }
+  table { width: 100%; border-collapse: collapse; font-size: 14px } th { font-weight: 500; color: #667085; text-align: right; padding: 0 16px 10px; font-size: 13px }
+  td { padding: 12px 16px; border-top: 1px solid #E6EBF3; font-variant-numeric: tabular-nums } .mono { font-family: ui-monospace, monospace; color: #475467; font-size: 13px }
+  .sw { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; font: inherit; font-size: 14px; cursor: pointer; padding: 0; color: #101828 }
+  .sw span { width: 40px; height: 24px; border-radius: 999px; background: #CBD3DF; position: relative; transition: background 200ms cubic-bezier(0.16,1,0.3,1) }
+  .sw span::after { content: ''; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(16,24,40,.2); transition: right 200ms cubic-bezier(0.16,1,0.3,1) }
+  .sw[aria-checked="true"] span { background: #4566E8 } .sw[aria-checked="true"] span::after { right: 19px }
+  .msg { padding: 32px; text-align: center; color: #475467 }
+  @media (max-width: 900px) { .kpis { grid-template-columns: 1fr 1fr } .grid2 { grid-template-columns: 1fr } .wrap, .top > div { padding-inline: 16px } }
+</style>
+</head>
+<body>
+<div class="top"><div>
+  <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg></div>
+  <b style="font-size:17px;font-weight:600">שימוש בכלי ״דיווח חודשי״</b>
+  <a href="/logout" style="margin-inline-start:auto;font-size:14px;color:#4566E8;text-decoration:none;font-weight:500">יציאה מהדשבורד</a>
+</div></div>
+<div class="wrap">
+  <div class="card bar">
+    <div style="font-size:20px;font-weight:600">סקירה</div>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <div class="seg" id="env" role="group" aria-label="סביבה"><button data-v="prod" aria-pressed="true">הכלי האמיתי</button><button data-v="staging" aria-pressed="false">סביבת בדיקה</button></div>
+      <select id="who" aria-label="מחשב"><option value="">כל המחשבים</option></select>
+      <div class="seg" id="range" role="group" aria-label="תקופה"><button data-v="90" aria-pressed="true">3 חודשים</button><button data-v="365" aria-pressed="false">שנה</button><button data-v="0" aria-pressed="false">הכל</button></div>
+    </div>
+  </div>
+  <div id="out"><div class="msg">טוען…</div></div>
+</div>
+<script>
+const $ = (s) => document.querySelector(s)
+const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch])
+const st = { env: 'prod', days: 90, who: '', data: null }
+const C = { blue: '#4566E8', light: '#9DB0F5', dark: '#2F48B8', navy: '#1B2559', green: '#16855A', warn: '#A15C07' }
+const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר']
+
+async function load() {
+  $('#out').innerHTML = '<div class="msg">טוען…</div>'
+  const from = st.days ? Date.now() - st.days * 864e5 : 0
+  try {
+    const r = await fetch(`/api/data?env=${st.env}&from=${from}`, { credentials: 'same-origin' })
+    if (r.status === 401) return location.reload()
+    if (!r.ok) throw new Error(r.status)
+    st.data = await r.json()
+    st.data.events.forEach((e) => (e.p = e.p ? JSON.parse(e.p) : {}))
+    render()
+  } catch (err) {
+    $('#out').innerHTML = `<div class="card msg">לא הצלחתי לטעון את הנתונים. מרעננים את הדף, ואם זה חוזר, נכנסים מחדש עם הקוד שנשלח למייל.</div>`
+  }
+}
+
+const labelOf = (id) => st.data.labels.find((x) => x.install === id) || { label: '', excluded: 0 }
+const fmt = (n) => Number(n).toLocaleString('he-IL')
+const mins = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
+const median = (a) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 }
+const sum = (a, f) => a.reduce((x, y) => x + (f(y) || 0), 0)
+
+function bars(rows, color = C.blue) {
+  const top = Math.max(1, ...rows.map((r) => r[1]))
+  return rows.map(([l, v, c]) => `<div class="row"${v ? '' : ' style="color:#98A2B3"'}><span>${l}</span><div class="track">${v ? `<div class="fill" style="width:${(100 * v) / top}%;background:${c || color}"></div>` : ''}</div><span class="num">${fmt(v)}</span></div>`).join('')
+}
+function funnel(title, sub, steps, note, full) {
+  const top = steps[0][1]
+  let h = `<div class="card pane${full ? ' full' : ''}"><div><h2>${title}</h2><div class="sub">${sub}</div></div>`
+  if (!top) return h + `<div class="empty">עדיין אין נתונים בתקופה הזו</div></div>`
+  let prev = null
+  for (const [l, v, c] of steps) {
+    const p = prev === null ? '' : prev ? Math.round((100 * v) / prev) : 0
+    h += `<div class="frow"><span>${l}</span><div class="track"><div class="fill" style="width:${(100 * v) / top}%;background:${c || C.blue}"></div></div><span class="num">${fmt(v)}</span><span class="pct${p !== '' && p < 75 ? ' drop' : ''}">${p === '' ? '' : p + '%'}</span></div>`
+    prev = v
+  }
+  return h + (note ? `<div class="note">${note}</div>` : '') + '</div>'
+}
+const card = (title, sub, body, full) => `<div class="card pane${full ? ' full' : ''}"><div><h2>${title}</h2><div class="sub">${sub}</div></div>${body}</div>`
+const tiles = (a, b) => `<div class="split"><div class="tile"><div class="v">${a[0]}</div><div class="l">${a[1]}</div></div><div class="tile"><div class="v">${b[0]}</div><div class="l">${b[1]}</div></div></div>`
+const none = '<div class="empty">עדיין אין נתונים בתקופה הזו</div>'
+
+function render() {
+  const d = st.data
+  // מחשבים שסומנו ״לא נכלל״ יוצאים מכל החישובים. בחירה של מחשב אחד מסננת רק אותו
+  const ex = new Set(d.labels.filter((x) => x.excluded).map((x) => x.install))
+  const ev = d.events.filter((e) => (st.who ? e.install === st.who : !ex.has(e.install)))
+  const of = (name) => ev.filter((e) => e.e === name)
+  const cnt = (name) => of(name).length
+  const installsIn = [...new Set(ev.map((e) => e.install))]
+
+  // מחשב בחירה
+  const sel = $('#who')
+  const cur = st.who
+  sel.innerHTML = '<option value="">כל המחשבים</option>' + d.installs.map((i) => `<option value="${esc(i.install)}">${esc(labelOf(i.install).label || i.install)}</option>`).join('')
+  sel.value = cur
+
+  // מטופלים בחודש: לכל מחשב ולכל חודש, המספר הגבוה שנמדד
+  const perMonth = {}
+  for (const e of [...of('app_open'), ...of('report_start')]) {
+    if (e.p.month_patients === undefined) continue
+    const dt = new Date(e.t), k = `${e.install}|${dt.getFullYear()}-${dt.getMonth()}`
+    perMonth[k] = Math.max(perMonth[k] || 0, e.p.month_patients)
+  }
+  const pm = Object.values(perMonth).filter((x) => x > 0)
+  const saved = of('report_saved')
+  const tables = sum(saved, (e) => e.p.tables)
+  const paid = cnt('paid_marked')
+
+  let h = `<div class="kpis">
+    <div class="card kpi"><div class="l">מחשבים פעילים</div><div class="v">${installsIn.length}</div><div class="s">${st.who ? 'מחשב אחד נבחר' : `מתוך ${d.installs.length} שהתקינו`}</div></div>
+    <div class="card kpi"><div class="l">מטופלים בחודש, בממוצע</div><div class="v">${pm.length ? Math.round(sum(pm, (x) => x) / pm.length) : '–'}</div><div class="s">למחשב</div></div>
+    <div class="card kpi"><div class="l">טבלאות שנשמרו</div><div class="v">${fmt(tables)}</div><div class="s">מתוך ${fmt(cnt('report_start'))} פעמים שהתחילו דיווח</div></div>
+    <div class="card kpi"><div class="l">סומנו כשולמו</div><div class="v">${fmt(paid)}</div><div class="s">מתוך ${fmt(tables)} טבלאות</div></div>
+  </div>`
+
+  // איך נוספים מטופלים
+  const imp = sum(of('import_saved'), (e) => e.p.n), man = cnt('patient_added')
+  h += `<div class="card pane" style="margin-top:24px"><div><h2>איך נוספים מטופלים</h2><div class="sub">${fmt(imp + man)} מטופלים נוספו בתקופה</div></div>
+    ${imp + man ? `<div class="stack"><div style="width:${(100 * imp) / (imp + man)}%;background:${C.blue}"></div><div style="width:${(100 * man) / (imp + man)}%;background:${C.light}"></div></div>` : ''}
+    ${tiles([fmt(imp), `מייבוא טבלת אקסל · ב-${fmt(cnt('import_saved'))} ייבואים`], [fmt(man), 'בכפתור ״הוספת מטופל״'])}</div>`
+
+  // משפכים
+  const ab = of('report_abandon'), abBy = (s) => ab.filter((e) => e.p.step === s).length
+  const first = (step) => new Set(of('first_step').filter((e) => e.p.step === step).map((e) => e.install)).size
+  const files = of('import_file')
+  const scansPicked = sum(of('scans_picked'), (e) => e.p.n)
+  const ss = of('scans_saved')
+  const scAuto = sum(ss, (e) => e.p.auto), scMan = sum(ss, (e) => e.p.manual), scDel = sum(ss, (e) => e.p.deleted)
+  h += `<div class="sec" style="margin-top:32px"><h3>משפכים</h3><span>כמה הגיעו לכל שלב, והאחוז מהשלב הקודם</span></div><div class="grid2" style="margin-top:16px">`
+  h += funnel('הפקת דיווח', 'מהלחיצה על ״הפקת דיווח״ ועד סימון התשלום', [
+    ['לחצו ״הפקת דיווח״', cnt('report_start')], ['בחרו אגף', cnt('report_dept')], ['אישרו מטופלים', cnt('report_patients')],
+    ['הזינו מספר חשבונית', cnt('report_invoice')], ['שמרו את הטבלה', saved.length], ['סימנו כשולם', paid, C.green]],
+    ab.length ? `${fmt(ab.length)} דיווחים נסגרו באמצע: ${[['dept', 'בבחירת אגף'], ['select', 'בסימון מטופלים'], ['invoice', 'במספר החשבונית'], ['save', 'לפני השמירה']].filter(([k]) => abBy(k)).map(([k, l]) => `${fmt(abBy(k))} ${l}`).join(', ')}.` : '', true)
+  h += funnel('פתיחה ראשונה', 'מחשבים, מהמסך הראשון ועד כניסה לכלי', [
+    ['הגיעו למסך הפתיחה', first('welcome')], ['בחרו תיקייה', first('folder')], ['אישרו הרשאה בכרום', first('permission')], ['קבעו סיסמה ונכנסו', first('password')]],
+    cnt('perm_denied') ? `ההרשאה בכרום נדחתה ${fmt(cnt('perm_denied'))} פעמים.` : '')
+  h += funnel('ייבוא מאקסל', 'מפתיחת החלון ועד הוספת המטופלים', [
+    ['פתחו ״ייבוא מאקסל״', cnt('import_open')], ['בחרו קובץ', files.length], ['הוסיפו מטופלים', cnt('import_saved')]],
+    sum(files, (e) => e.p.bad) ? `${fmt(sum(files, (e) => e.p.bad))} שורות נדחו: ${fmt(sum(files, (e) => e.p.dup))} כפולות, ${fmt(sum(files, (e) => e.p.no_name))} בלי שם.` : '')
+  h += funnel('הוספת מטופל', 'מפתיחת הטופס ועד שמירה', [
+    ['פתחו את הטופס', cnt('patient_form_open')], ['מילאו את כל השדות', cnt('patient_form_filled')], ['שמרו', man]],
+    cnt('patient_form_cancel') ? `${fmt(cnt('patient_form_cancel'))} טפסים נסגרו בלי שמירה.` : '')
+  h += funnel('ייבוא סריקות', 'מבחירת הקבצים ועד שיוך למטופל', [
+    ['בחרו סריקות', scansPicked], ['שויכו למטופל', scAuto + scMan]],
+    scansPicked ? `${fmt(scAuto)} שויכו אוטומטית לפי שם הקובץ, ${fmt(scMan)} ידנית${scDel ? `, ${fmt(scDel)} נמחקו` : ''}. בנוסף ${fmt(cnt('scan_attach'))} סריקות צורפו ישר מהשורה של המטופל.` : '')
+  h += '</div>'
+
+  // פעולות נפוצות + לפי חודש
+  const scr = (s) => of('screen').filter((e) => e.p.s === s).length
+  const acts = [['עדכון מפגשים', cnt('sessions_update')], ['צירוף סריקה מהשורה', cnt('scan_attach')], ['מעבר בין חודשים', cnt('month_switch')], ['עריכת מטופל', cnt('patient_edit')], ['כניסה לעמוד מטופלים', scr('patients')], ['כניסה להגדרות', scr('settings')], ['שמירת גיבוי', cnt('backup_saved')], ['שחזור מגיבוי', cnt('restore')]].sort((a, b) => b[1] - a[1])
+  const byMonth = {}
+  for (const e of saved) { const t = new Date(e.t), k = t.getFullYear() * 12 + t.getMonth(); (byMonth[k] ||= [0, 0])[0] += e.p.tables || 0 }
+  for (const e of of('paid_marked')) { const t = new Date(e.t), k = t.getFullYear() * 12 + t.getMonth(); (byMonth[k] ||= [0, 0])[1]++ }
+  const mk = Object.keys(byMonth).map(Number).sort((a, b) => a - b).slice(-6)
+  const mTop = Math.max(1, ...mk.flatMap((k) => byMonth[k]))
+  h += `<div class="grid2" style="margin-top:24px">`
+  h += card('פעולות נפוצות', 'כמה פעמים נעשתה כל פעולה', acts.some((a) => a[1]) ? bars(acts) : none)
+  h += `<div class="card pane"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><h2>לפי חודש</h2><div class="sub">טבלאות שנשמרו וסומנו כשולמו</div></div>
+    <div class="leg"><span><b style="background:${C.blue}"></b>נשמרו</span><span><b style="background:${C.green}"></b>סומנו כשולמו</span></div></div>
+    ${mk.length ? `<div class="cols">${mk.map((k) => `<div class="col"><div class="pair"><i data-v="${byMonth[k][0]}" style="height:${(120 * byMonth[k][0]) / mTop}px;background:${C.blue}"></i><i data-v="${byMonth[k][1]}" style="height:${(120 * byMonth[k][1]) / mTop}px;background:${C.green}"></i></div><span class="note">${MONTHS[k % 12]}</span></div>`).join('')}</div>` : none}</div>`
+  h += '</div>'
+
+  // מדדים נוספים
+  const rp = of('report_patients')
+  const blocked = [['חסרה סריקה', sum(rp, (e) => e.p.no_scan)], ['אין מפגשים', sum(rp, (e) => e.p.no_sessions)], ['חסרים פרטים', sum(rp, (e) => e.p.missing)], ['ההפניה פגה', sum(rp, (e) => e.p.expired)]].sort((a, b) => b[1] - a[1])
+  const dm = sum(saved, (e) => e.p.detect_match), df = sum(saved, (e) => e.p.detect_fixed)
+  const ms = saved.map((e) => e.p.ms).filter(Boolean)
+  const stepMed = ['ms_dept', 'ms_select', 'ms_invoice', 'ms_save'].map((k) => median(saved.map((e) => e.p[k] || 0)))
+  const stepSum = Math.max(1, sum(stepMed, (x) => x))
+  const tour = (n) => of('tour_step').filter((e) => e.p.step === n).length
+  const offs = new Set(of('usage_off').map((e) => e.install))
+  const ons = new Set(of('usage_on').map((e) => e.install))
+  const latestV = d.installs.reduce((a, i) => (i.v > a ? i.v : a), '')
+  const onLatest = d.installs.filter((i) => i.v === latestV).length
+  h += `<div class="sec" style="margin-top:32px"><h3>מדדים נוספים</h3></div><div class="grid2" style="margin-top:16px">`
+  h += card('למה מטופלים לא נכנסים לדיווח', 'בכל הפקת דיווח: כמה מטופלים לא יכלו להיכנס, לפי סיבה', blocked.some((b) => b[1]) ? bars(blocked, C.warn) + '<div class="note">מטופל שההפניה שלו פגה עדיין נכנס, עם אזהרה.</div>' : none)
+  h += card('דיוק זיהוי המפגשים מהסריקה', 'האם המספר שהכלי זיהה בסריקה תאם למה שנכנס לטבלה', dm + df ? `<div class="stack" style="height:16px"><div style="width:${(100 * dm) / (dm + df)}%;background:${C.green}"></div><div style="width:${(100 * df) / (dm + df)}%;background:#E6B566"></div></div>${tiles([Math.round((100 * dm) / (dm + df)) + '%', `תאם (${fmt(dm)})`], [Math.round((100 * df) / (dm + df)) + '%', `שונה ידנית (${fmt(df)})`])}` : none)
+  h += card('כמה זמן לוקח הדיווח', 'מהלחיצה על ״הפקת דיווח״ ועד שמירת הטבלה', ms.length ? `${tiles([mins(median(ms)) + ' דק׳', 'חציון'], [mins(Math.max(...ms)) + ' דק׳', 'הכי ארוך'])}
+    <div class="stack" style="height:24px;border-radius:8px">${stepMed.map((v, i) => v ? `<div title="${mins(v)} דק׳" style="width:${(100 * v) / stepSum}%;background:${[C.light, C.blue, C.dark, C.navy][i]}">${v / stepSum > 0.1 ? mins(v) : ''}</div>` : '').join('')}</div>
+    <div class="leg"><span><b style="background:${C.light}"></b>בחירת אגף</span><span><b style="background:${C.blue}"></b>סימון מטופלים</span><span><b style="background:${C.dark}"></b>מספר חשבונית</span><span><b style="background:${C.navy}"></b>שמירת הטבלה</span></div>
+    <div class="note">דיווח שנסגר באמצע לא נספר כאן, הוא מופיע כנפילה במשפך.</div>` : none)
+  h += card('ההסבר בפתיחה', 'עד איזה שלב צופים בהסבר', tour(1) ? bars([['שלב 1 מתוך 4', tour(1)], ['שלב 2', tour(2)], ['שלב 3', tour(3)], ['שלב 4', tour(4)], ['הושלם', cnt('tour_done')], ['דולג', cnt('tour_skip'), C.warn]]) : none)
+  h += card('כיבוי שליחת הנתונים', 'מחשבים שכיבו את המתג בהגדרות', tiles([fmt([...offs].filter((x) => !ons.has(x)).length), 'כיבו'], [fmt(d.installs.length), 'שלחו אי פעם']) + '<div class="note">אחרי הכיבוי נשלחת רק ההודעה ״כובה״, ומאז לא נשלח כלום מאותו מחשב.</div>')
+  h += card('עדכון לגרסה חדשה', 'כמה מחשבים כבר בגרסה האחרונה', tiles([`${onLatest} מתוך ${d.installs.length}`, 'בגרסה האחרונה'], [fmt(cnt('update_applied')), `לחצו ״עדכן עכשיו״ (מתוך ${fmt(cnt('update_shown'))})`]) + (latestV ? `<div class="note">הגרסה האחרונה נבנתה ב-${esc(latestV)}</div>` : ''))
+  h += '</div>'
+
+  // מחשבים
+  h += `<div class="card" style="padding:24px 8px 8px;margin-top:24px"><div style="padding:0 16px 16px"><h2>מחשבים</h2><div class="sub">כל התקנה מקבלת מזהה אקראי. השם נשמר רק כאן, בדף שלך.</div></div>`
+  if (!d.installs.length) h += `<div class="empty" style="padding:0 16px 16px">עדיין אף מחשב לא שלח נתונים</div>`
+  else {
+    h += `<table><thead><tr><th>שם שנתת</th><th>מזהה</th><th>שימוש אחרון</th><th>מטופלים החודש</th><th>טבלאות</th><th>לכלול בנתונים</th></tr></thead><tbody>`
+    const now = new Date(), mKey = `${now.getFullYear()}-${now.getMonth()}`
+    for (const i of [...d.installs].sort((a, b) => b.last - a.last)) {
+      const L = labelOf(i.install)
+      const t = d.events.filter((e) => e.install === i.install && e.e === 'report_saved')
+      h += `<tr><td><input type="text" data-id="${esc(i.install)}" value="${esc(L.label)}" placeholder="למשל: מחשב הקליניקה" aria-label="שם למחשב ${esc(i.install)}" style="width:220px" /></td>
+        <td class="mono">${esc(i.install)}</td><td>${when(i.last)}</td><td>${perMonth[`${i.install}|${mKey}`] ?? '–'}</td><td>${fmt(sum(t, (e) => e.p.tables))}</td>
+        <td><button class="sw" role="switch" data-id="${esc(i.install)}" aria-checked="${!L.excluded}"><span></span>${L.excluded ? 'לא נכלל' : 'נכלל'}</button></td></tr>`
+    }
+    h += '</tbody></table>'
+  }
+  h += '</div>'
+  $('#out').innerHTML = h
+}
+
+function when(t) {
+  const d = new Date(t), now = new Date()
+  const hm = d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })
+  const days = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / 864e5)
+  return days === 0 ? `היום, ${hm}` : days === 1 ? `אתמול, ${hm}` : days < 30 ? `לפני ${days} ימים` : d.toLocaleDateString('he-IL')
+}
+
+async function saveInstall(id, patch) {
+  const L = { ...labelOf(id), ...patch }
+  const r = await fetch('/api/install', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ install: id, label: L.label, excluded: !!L.excluded }) })
+  if (!r.ok) return alertBox('השינוי לא נשמר. מרעננים את הדף ומנסים שוב.')
+  const i = st.data.labels.findIndex((x) => x.install === id)
+  const row = { install: id, label: L.label, excluded: L.excluded ? 1 : 0 }
+  if (i >= 0) st.data.labels[i] = row
+  else st.data.labels.push(row)
+  render()
+}
+function alertBox(t) { const el = document.createElement('div'); el.className = 'card msg'; el.textContent = t; $('#out').prepend(el) }
+
+document.addEventListener('change', (e) => { if (e.target.matches('input[data-id]')) saveInstall(e.target.dataset.id, { label: e.target.value.trim() }) })
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input[data-id]')) e.target.blur() })
+document.addEventListener('click', (e) => {
+  const sw = e.target.closest('.sw')
+  if (sw) return saveInstall(sw.dataset.id, { excluded: sw.getAttribute('aria-checked') === 'true' })
+  const b = e.target.closest('.seg button')
+  if (!b) return
+  const g = b.parentElement
+  g.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)))
+  if (g.id === 'env') (st.env = b.dataset.v), (st.who = ''), load()
+  if (g.id === 'range') (st.days = Number(b.dataset.v)), load()
+})
+$('#who').addEventListener('change', (e) => ((st.who = e.target.value), render()))
+load()
+</script>
+</body>
+</html>

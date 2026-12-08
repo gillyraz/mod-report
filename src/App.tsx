@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarDays, Lock, Settings as SettingsIcon, ShieldCheck, Users } from 'lucide-react'
 import { c, EASE, Toast, useWide } from './ui'
 import { UpdateBar } from './UpdateBar'
+import { adoptInstall, startUsage, track } from './usage'
 import { monthKey, type Data, type Scan } from './model'
 import * as vault from './vault'
 import Gate from './screens/Gate'
@@ -92,10 +93,26 @@ export default function App() {
     })
   }, [])
   const open = useCallback(({ data: d, scans: s }: { data: Data; scans: Scan[] }) => {
+    // נתוני שימוש: המזהה וההגדרה נשמרים גם בתיקייה, כדי שיישארו אחרי ניקוי הדפדפן
+    const u = adoptInstall(d.settings)
+    const settings = d.settings.installId === u.installId && d.settings.usageOff === u.usageOff ? d.settings : { ...d.settings, installId: u.installId, usageOff: u.usageOff }
+    const next = settings === d.settings ? d : { ...d, settings }
+    if (next !== d) vault.save(next, s)
     setScansRaw(s)
-    setDataRaw(d)
+    setDataRaw(next)
     setTab('month')
+    const m = next.months[monthKey(new Date())] ?? {}
+    track('app_open', { month_patients: Object.values(m).filter((e) => e.signed + e.cancelled > 0).length })
+    startUsage()
   }, [])
+  // נתוני שימוש: איזה עמוד נפתח, ומעבר בין חודשים
+  const isOpen = !!data
+  useEffect(() => void (isOpen && track('screen', { s: tab })), [tab, isOpen])
+  const firstMonth = useRef(true)
+  useEffect(() => {
+    if (firstMonth.current) return void (firstMonth.current = false)
+    track('month_switch')
+  }, [month])
   const lock = useCallback(async () => {
     // בהדגמה אין סיסמה לפתוח בה, אז נעילה מתחילה את ההדגמה מחדש
     if (DEMO) return location.reload()
@@ -218,7 +235,7 @@ export default function App() {
             <span style={{ flex: 1 }} />
             <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: c.ink3, height: 32, padding: '0 12px', borderRadius: 999, background: c.okSurf }}>
               <ShieldCheck size={15} style={{ color: c.ok }} />
-              המידע נשמר רק במחשב הזה
+              פרטי המטופלים נשמרים רק במחשב הזה
             </span>
             <button onClick={lock} title="הכלי ננעל, והמידע נשאר מוצפן בתיקייה" style={{ display: 'flex', alignItems: 'center', gap: 8, height: 36, padding: '0 14px', borderRadius: 12, border: '1px solid #E1E7F2', background: c.surface, color: c.primary, fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>
               <Lock size={16} />

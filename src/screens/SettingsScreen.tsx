@@ -8,6 +8,7 @@ import { monthLabel, setVatFrom, vatOf, type Data, type Scan, type Settings } fr
 import { downloadFiles } from '../files'
 import { PageBar } from './parts'
 import { PROTO } from '../proto'
+import { installId, setUsage, track, usageAvailable } from '../usage'
 
 const count = (n: number, one: string, many: string) => (n === 1 ? `${one} אחד` : `${n} ${many}`)
 const countF = (n: number, one: string, many: string) => (n === 1 ? `${one} אחת` : n === 0 ? `בלי ${many}` : `${n} ${many}`)
@@ -53,9 +54,11 @@ export default function SettingsScreen({ ctx }: { ctx: Ctx }) {
         const w = await h.createWritable()
         await w.write(bytes as BlobPart)
         await w.close()
+        track('backup_saved')
         toast(`הגיבוי נשמר בקובץ ${h.name}`)
       } else {
         await downloadFiles([new File([bytes as BlobPart], name, { type: 'application/octet-stream' })])
+        track('backup_saved')
         toast('קובץ הגיבוי נשמר בתיקיית ההורדות')
       }
     } catch {
@@ -81,8 +84,10 @@ export default function SettingsScreen({ ctx }: { ctx: Ctx }) {
     setPending(r) // יש מידע קיים: מבקשים אישור לפני שמחליפים אותו
   }
   const apply = (b: { data: Data; scans: Scan[] }) => {
+    track('restore')
     setScans(() => b.scans)
-    setData(() => b.data)
+    // המזהה של המחשב והבחירה בנתוני השימוש שייכים למחשב הזה, לא לגיבוי
+    setData((d) => ({ ...b.data, settings: { ...b.data.settings, installId: d.settings.installId, usageOff: d.settings.usageOff } }))
     setPending(null)
     toast(b.scans.length ? `שוחזרו ${b.data.patients.length} מטופלים ו-${b.scans.length} סריקות` : `שוחזרו ${b.data.patients.length} מטופלים`)
   }
@@ -206,6 +211,39 @@ export default function SettingsScreen({ ctx }: { ctx: Ctx }) {
         )}
         <input ref={fileIn} type="file" accept=".mrv,application/json,.json" hidden onChange={(e) => (restore(e.target.files?.[0]), (e.target.value = ''))} />
       </Section>
+
+      {usageAvailable() && (
+        <Section wide={ctx.wide} flush title="נתוני שימוש" desc="ספירות בלי פרטים מזהים, שעוזרות לשפר את הכלי. שום פרט על מטופלים לא יוצא מהמחשב.">
+          <Row title="שליחת נתוני שימוש" desc={s.usageOff ? 'כבוי. שום דבר לא נשלח מהמחשב הזה.' : 'מספרים בלבד. אפשר לכבות בכל רגע, ומאותו רגע לא נשלח כלום.'}>
+            <Toggle
+              label={s.usageOff ? 'כבוי' : 'פועל'}
+              checked={!s.usageOff}
+              onChange={(on) => {
+                setUsage(on)
+                set({ usageOff: !on })
+                toast(on ? 'שליחת נתוני השימוש הופעלה' : 'שליחת נתוני השימוש כובתה')
+              }}
+            />
+          </Row>
+          <div style={{ display: 'grid', gridTemplateColumns: ctx.wide ? '1fr 1fr' : '1fr', gap: 8, padding: '0 16px 16px' }}>
+            {(
+              [
+                ['נשלח', c.okSurf, c.ok, ['אילו מסכים נפתחים ואילו פעולות נעשות', 'כמה מטופלים יש בחודש, כמספר', 'כמה טבלאות נשמרו וסומנו כשולמו', 'כמה זמן לוקחת הפקת דיווח', `מזהה אקראי של המחשב: ${installId()}`]],
+                ['לא נשלח לעולם', c.sub, c.ink2, ['שמות מטופלים', 'מספרי תיק והפנייה', 'סכומים ותעריפים', 'סריקות וטבלאות', 'סיסמה, שם או מייל']],
+              ] as const
+            ).map(([h, bg, ink, items]) => (
+              <div key={h} style={{ background: bg, borderRadius: 12, padding: 16 }}>
+                <div style={{ fontWeight: 600, fontSize: 14, color: ink, marginBottom: 8 }}>{h}</div>
+                <ul style={{ margin: 0, paddingInlineStart: 18, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 14, color: c.ink2, lineHeight: 1.5 }}>
+                  {items.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
 
       <Section wide={ctx.wide} title="מחיקה" desc="מחיקה של כל המידע מהתיקייה ומהמחשב הזה.">
         <Button kind="danger" icon={<Trash2 size={18} />} onClick={() => setConfirmWipe(true)} style={{ alignSelf: 'flex-start' }}>
