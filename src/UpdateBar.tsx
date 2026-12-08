@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { RefreshCw, Sparkles } from 'lucide-react'
 import { Button } from './ui'
+import { track } from './usage'
 
 /*
  * פס "יש גרסה חדשה".
@@ -46,7 +47,8 @@ export async function initUpdates() {
         } catch {
           /* בלי שורת "חדש" */
         }
-        set({ ready: true, note, apply: () => apply(update) })
+        track('update_shown')
+        set({ ready: true, note, apply: () => (track('update_applied'), apply(update)) })
       },
     })
   } catch {

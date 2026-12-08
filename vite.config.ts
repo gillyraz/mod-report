@@ -1,4 +1,5 @@
 import react from '@vitejs/plugin-react'
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { viteSingleFile } from 'vite-plugin-singlefile'
@@ -8,9 +9,18 @@ const proto = process.env.VITE_PROTO === '1'
 const staging = process.env.VITE_APP_ENV === 'staging'
 // גרסת הדגמה לתיק העבודות: נבנית לתת-תיקייה demo/ (ראו scripts/build-demo.mjs)
 const demo = process.env.VITE_APP_ENV === 'demo'
+// נתוני שימוש: הכתובת היחידה מחוץ לאתר שהכלי רשאי לשלוח אליה (ספירות בלבד, ראו src/usage.ts)
+// הכתובת נשמרת ב-usage.config.json (ריקה = לא נשלח כלום). אפשר לדרוס אותה ב-VITE_USAGE_URL לבדיקה מקומית
+const usageUrl: string = process.env.VITE_USAGE_URL ?? JSON.parse(readFileSync(new URL('./usage.config.json', import.meta.url), 'utf8')).url ?? ''
+const usageOrigin = usageUrl ? new URL(usageUrl).origin : ''
 
 export default defineConfig({
   base: './',
+  // גרסת הבנייה, כדי לראות בדשבורד כמה מחשבים כבר עברו לגרסה החדשה
+  define: {
+    'import.meta.env.VITE_BUILD': JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')),
+    'import.meta.env.VITE_USAGE_URL': JSON.stringify(usageUrl),
+  },
   build: proto ? { outDir: demo ? 'dist-demo' : 'dist-proto', assetsInlineLimit: 100_000_000 } : undefined,
   plugins: [
     react(),
@@ -32,7 +42,7 @@ export default defineConfig({
       transformIndexHtml: (html: string) =>
         html.replace(
           '<meta charset="UTF-8" />',
-          `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />\n    <meta name="referrer" content="no-referrer" />`,
+          `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'${usageOrigin ? ' ' + usageOrigin : ''}; object-src 'none'; base-uri 'self'; form-action 'none'" />\n    <meta name="referrer" content="no-referrer" />`,
         ),
     },
     demo && {

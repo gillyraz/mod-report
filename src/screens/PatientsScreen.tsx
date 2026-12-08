@@ -10,6 +10,7 @@ import type { Ctx } from '../App'
 import { Badge, Button, c, Card, Select } from '../ui'
 import { DEPT_SHORT, fmtDate, ils, updatePatient, type Dept, type Patient } from '../model'
 import PatientForm from './PatientForm'
+import { track } from '../usage'
 import { Avatar, PageBar } from './parts'
 import { DeptTag, ValidCell } from './deptParts'
 
@@ -31,6 +32,7 @@ export default function PatientsScreen({ ctx }: { ctx: Ctx }) {
 
   const save = (p: Patient) => {
     setData((d) => (d.patients.some((x) => x.id === p.id) ? updatePatient(d, p, month) : { ...d, patients: [...d.patients, p] }))
+    track(editing === 'new' ? 'patient_added' : 'patient_edit')
     toast(editing === 'new' ? `${p.name} נוסף לרשימה` : 'השינויים נשמרו')
     setEditing(null)
   }
@@ -162,7 +164,7 @@ export default function PatientsScreen({ ctx }: { ctx: Ctx }) {
       )}
 
       {importing && <ImportSheet ctx={ctx} onClose={() => setImporting(false)} />}
-      {editing && <PatientForm others={data.patients} month={month} patient={editing === 'new' ? undefined : editing} onSave={save} onClose={() => setEditing(null)} onArchive={archive} />}
+      {editing && <PatientForm others={data.patients} month={month} patient={editing === 'new' ? undefined : editing} onSave={save} onClose={() => (editing === 'new' && track('patient_form_cancel'), setEditing(null))} onArchive={archive} />}
     </div>
   )
 }

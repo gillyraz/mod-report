@@ -2,6 +2,7 @@ import { get as idbGet, set as idbSet, del as idbDel, keys as idbKeys } from 'id
 import { PROTO } from './proto'
 import { idbStore, pickerId, STAGING, STAGING_MARK } from './env'
 import { forgetTour } from './screens/Tour'
+import { forgetUsage } from './usage'
 import { defaultSettings, loadData, loadScans, wipeAll as wipeLegacy, type Data, type Scan } from './model'
 
 /*
@@ -438,6 +439,7 @@ export async function wipe() {
     await store.removeRootIfEmpty?.()
   }
   forgetTour()
+  forgetUsage()
   if (PROTO) protoCfg = undefined
   else (await idbDel(CONFIG, idbStore).catch(() => {}), await wipeLegacy().catch(() => {}))
   store = null

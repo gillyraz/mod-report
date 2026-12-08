@@ -1,3 +1,4 @@
+import { report, track } from '../usage'
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, ChevronLeft, Download, FileOutput, FileText, Folder, Share2, Table2 } from 'lucide-react'
 import type { Ctx } from '../App'
@@ -89,7 +90,11 @@ export default function ReportSheet({ ctx, list, onClose, onDone }: { ctx: Ctx; 
             setKind={(k) => setKinds((x) => ({ ...x, [b.key]: k }))}
             date={date}
             no={nos[b.key] ?? ''}
-            setNo={(v) => setNos((x) => ({ ...x, [b.key]: v }))}
+            setNo={(v) => {
+              // נתוני שימוש: מספר החשבונית הראשון שהוזן מסיים את שלב החשבונית
+              if (v && !Object.values(nos).some(Boolean)) (track('report_invoice'), report.step('save'))
+              setNos((x) => ({ ...x, [b.key]: v }))
+            }}
             noError={cf?.paid ? 'מספר של חשבונית ששולמה' : undefined}
             noWarn={cf && !cf.paid ? `המספר כבר שימש ${cf.where}` : undefined}
             onRecord={(inv) => record({ ...inv, key: b.key })}
@@ -98,7 +103,12 @@ export default function ReportSheet({ ctx, list, onClose, onDone }: { ctx: Ctx; 
               const n = new Set(saved).add(i)
               setSaved(n)
               // כשכל הטבלאות נשמרו, יוצאים ממצב הבחירה
-              if (n.size === batches.length) onDone()
+              if (n.size === batches.length) {
+                // נתוני שימוש: כמה מטופלים וטבלאות, וכמה פעמים מספר המפגשים שזוהה בסריקה תאם למה שהוזן
+                const found = list.map((p) => ctx.scans.find((x) => x.id === data.months[month]?.[p.id]?.scanId)?.sig?.count).map((f, k) => [f, data.months[month]?.[list[k].id]?.signed] as const).filter(([f]) => typeof f === 'number')
+                report.saved({ patients: list.length, tables: batches.length, detect_match: found.filter(([f, sgn]) => f === sgn).length, detect_fixed: found.filter(([f, sgn]) => f !== sgn).length })
+                onDone()
+              }
             }}
           />
         )
