@@ -241,7 +241,7 @@ export function Badge({ tone, children, title }: { tone: 'ok' | 'warn' | 'muted'
 }
 
 /** חלון: בדסקטופ במרכז, בנייד כגיליון מלמטה. נסגר רק מהכפתורים שלו */
-export function Sheet({ title, sub, icon, onClose, children, footer, wide, tone, light }: { title: string; sub?: ReactNode; icon?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; tone?: 'danger'; /** חלון בחירה קצר: בלי X, נסגר גם בלחיצה מחוץ לחלון */ light?: boolean }) {
+export function Sheet({ title, sub, icon, onClose, children, footer, wide, tone, light, fill }: { title: string; sub?: ReactNode; icon?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; tone?: 'danger'; /** חלון בחירה קצר: בלי X, נסגר גם בלחיצה מחוץ לחלון */ light?: boolean; /** התוכן ממלא את גובה החלון ומנהל את הגלילה בעצמו (למשל רשת הסריקות) */ fill?: boolean }) {
   const desk = useWide(700)
   // המסך שמאחורי החלון לא נגלל כל עוד החלון פתוח
   useEffect(() => {
@@ -314,9 +314,9 @@ export function Sheet({ title, sub, icon, onClose, children, footer, wide, tone,
           {!light && <Button kind="ghost" title="סגירה" icon={<X size={24} strokeWidth={1.75} />} onClick={onClose} style={{ width: 48, height: 48, borderRadius: 12, color: c.ink2, alignSelf: 'center' }} />}
         </div>
         <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-          <div ref={bodyRef} onScroll={measure} style={{ padding: `16px ${px}px ${footer ? 16 : px}px`, flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
+          <div ref={bodyRef} onScroll={measure} style={{ padding: `16px ${px}px ${footer ? 16 : px}px`, flex: '1 1 auto', minHeight: 0, overflowY: fill ? 'hidden' : 'auto', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column' }}>
             {/* עטיפה פנימית: ילדי הטור לא מתכווצים, כך שתוכן ארוך נגלל במקום להיחתך */}
-            <div ref={innerRef} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>{children}</div>
+            <div ref={innerRef} style={{ display: 'flex', flexDirection: 'column', gap: 16, flex: fill ? '1 1 auto' : '0 0 auto', minHeight: fill ? 0 : undefined }}>{children}</div>
           </div>
           {/* הצללות: מראות שיש עוד תוכן מעל או מתחת */}
           <span aria-hidden style={{ position: 'absolute', insetInline: 0, top: 0, height: 32, pointerEvents: 'none', background: 'linear-gradient(to bottom, rgba(15,23,42,0.14), rgba(15,23,42,0.05) 40%, rgba(15,23,42,0))', opacity: more.up ? 1 : 0, transition: `opacity 200ms ${EASE}` }} />

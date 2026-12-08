@@ -71,6 +71,7 @@ export default function AssignSheet({
       icon={<FileStack size={20} />}
       onClose={onClose}
       wide
+      fill
       footer={
         <>
           <Button kind="primary" disabled={!assigned && !deleted} onClick={() => onSave(choices)}>
