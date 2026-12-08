@@ -17,6 +17,21 @@ const set = (s: Partial<State>) => {
   subs.forEach((f) => f())
 }
 
+/*
+ * הפעלת הגרסה החדשה וטעינה מחדש.
+ * כשהכלי פתוח גם בלשונית אחרת, הספרייה מפעילה את הגרסה אבל לא טוענת את הדף מחדש, ונראה שהכפתור לא עובד.
+ * לכן: מבקשים מהגרסה הממתינה להיכנס, טוענים מחדש ברגע שהיא נכנסת, ובכל מקרה אחרי 3 שניות.
+ */
+async function apply(update: (reload?: boolean) => Promise<void>) {
+  let done = false
+  const reload = () => !done && ((done = true), location.reload())
+  navigator.serviceWorker.addEventListener('controllerchange', reload, { once: true })
+  setTimeout(reload, 3000)
+  await update(true).catch(() => {})
+  const r = await navigator.serviceWorker.getRegistration().catch(() => undefined)
+  r?.waiting?.postMessage({ type: 'SKIP_WAITING' })
+}
+
 /** נקרא פעם אחת בעליית הכלי */
 export async function initUpdates() {
   if (!('serviceWorker' in navigator) || import.meta.env.DEV) return
@@ -31,7 +46,7 @@ export async function initUpdates() {
         } catch {
           /* בלי שורת "חדש" */
         }
-        set({ ready: true, note, apply: () => update(true) })
+        set({ ready: true, note, apply: () => apply(update) })
       },
     })
   } catch {
