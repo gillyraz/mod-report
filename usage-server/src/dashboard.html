@@ -46,6 +46,7 @@
   .pair i::before { content: attr(data-v); position: absolute; top: -20px; font-size: 13px; font-weight: 500; color: #475467 }
   table { width: 100%; border-collapse: collapse; font-size: 14px } th { font-weight: 500; color: #667085; text-align: right; padding: 0 16px 10px; font-size: 13px }
   td { padding: 12px 16px; border-top: 1px solid #E6EBF3; font-variant-numeric: tabular-nums } .mono { font-family: ui-monospace, monospace; color: #475467; font-size: 13px }
+  tr.picked td { background: #EEF2FD }
   .sw { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; font: inherit; font-size: 14px; cursor: pointer; padding: 0; color: #101828 }
   .sw span { width: 40px; height: 24px; border-radius: 999px; background: #CBD3DF; position: relative; transition: background 200ms cubic-bezier(0.16,1,0.3,1) }
   .sw span::after { content: ''; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(16,24,40,.2); transition: right 200ms cubic-bezier(0.16,1,0.3,1) }
@@ -127,6 +128,8 @@ function render() {
   const of = (name) => ev.filter((e) => e.e === name)
   const cnt = (name) => of(name).length
   const installsIn = [...new Set(ev.map((e) => e.install))]
+  // אותו סינון גם לרשימת המחשבים: מחשב אחד שנבחר, או כל המחשבים שנכללים
+  const insts = d.installs.filter((i) => (st.who ? i.install === st.who : !ex.has(i.install)))
 
   // מחשב בחירה
   const sel = $('#who')
@@ -135,19 +138,24 @@ function render() {
   sel.value = cur
 
   // מטופלים בחודש: לכל מחשב ולכל חודש, המספר הגבוה שנמדד
-  const perMonth = {}
-  for (const e of [...of('app_open'), ...of('report_start')]) {
-    if (e.p.month_patients === undefined) continue
-    const dt = new Date(e.t), k = `${e.install}|${dt.getFullYear()}-${dt.getMonth()}`
-    perMonth[k] = Math.max(perMonth[k] || 0, e.p.month_patients)
+  // הטבלה ״מחשבים״ מציגה תמיד את כל המחשבים, ולכן מחושבת מכל האירועים
+  const monthly = (list) => {
+    const m = {}
+    for (const e of list) {
+      if ((e.e !== 'app_open' && e.e !== 'report_start') || e.p.month_patients === undefined) continue
+      const dt = new Date(e.t), k = `${e.install}|${dt.getFullYear()}-${dt.getMonth()}`
+      m[k] = Math.max(m[k] || 0, e.p.month_patients)
+    }
+    return m
   }
-  const pm = Object.values(perMonth).filter((x) => x > 0)
+  const perMonth = monthly(d.events)
+  const pm = Object.values(monthly(ev)).filter((x) => x > 0)
   const saved = of('report_saved')
   const tables = sum(saved, (e) => e.p.tables)
   const paid = cnt('paid_marked')
 
   let h = `<div class="kpis">
-    <div class="card kpi"><div class="l">מחשבים פעילים</div><div class="v">${installsIn.length}</div><div class="s">${st.who ? 'מחשב אחד נבחר' : `מתוך ${d.installs.length} שהתקינו`}</div></div>
+    <div class="card kpi"><div class="l">מחשבים פעילים</div><div class="v">${installsIn.length}</div><div class="s">${st.who ? 'מחשב אחד נבחר' : `מתוך ${insts.length} שהתקינו`}</div></div>
     <div class="card kpi"><div class="l">מטופלים בחודש, בממוצע</div><div class="v">${pm.length ? Math.round(sum(pm, (x) => x) / pm.length) : '–'}</div><div class="s">למחשב</div></div>
     <div class="card kpi"><div class="l">טבלאות שנשמרו</div><div class="v">${fmt(tables)}</div><div class="s">מתוך ${fmt(cnt('report_start'))} פעמים שהתחילו דיווח</div></div>
     <div class="card kpi"><div class="l">סומנו כשולמו</div><div class="v">${fmt(paid)}</div><div class="s">מתוך ${fmt(tables)} טבלאות</div></div>
@@ -210,8 +218,8 @@ function render() {
   const tour = (n) => of('tour_step').filter((e) => e.p.step === n).length
   const offs = new Set(of('usage_off').map((e) => e.install))
   const ons = new Set(of('usage_on').map((e) => e.install))
-  const latestV = d.installs.reduce((a, i) => (i.v > a ? i.v : a), '')
-  const onLatest = d.installs.filter((i) => i.v === latestV).length
+  const latestV = insts.length && d.installs.reduce((a, i) => (i.v > a ? i.v : a), '')
+  const onLatest = insts.filter((i) => i.v === latestV).length
   h += `<div class="sec" style="margin-top:32px"><h3>מדדים נוספים</h3></div><div class="grid2" style="margin-top:16px">`
   h += card('למה מטופלים לא נכנסים לדיווח', 'בכל הפקת דיווח: כמה מטופלים לא יכלו להיכנס, לפי סיבה', blocked.some((b) => b[1]) ? bars(blocked, C.warn) + '<div class="note">מטופל שההפניה שלו פגה עדיין נכנס, עם אזהרה.</div>' : none)
   h += card('דיוק זיהוי המפגשים מהסריקה', 'האם המספר שהכלי זיהה בסריקה תאם למה שנכנס לטבלה', dm + df ? `<div class="stack" style="height:16px"><div style="width:${(100 * dm) / (dm + df)}%;background:${C.green}"></div><div style="width:${(100 * df) / (dm + df)}%;background:#E6B566"></div></div>${tiles([Math.round((100 * dm) / (dm + df)) + '%', `תאם (${fmt(dm)})`], [Math.round((100 * df) / (dm + df)) + '%', `שונה ידנית (${fmt(df)})`])}` : none)
@@ -220,8 +228,8 @@ function render() {
     <div class="leg"><span><b style="background:${C.light}"></b>בחירת אגף</span><span><b style="background:${C.blue}"></b>סימון מטופלים</span><span><b style="background:${C.dark}"></b>מספר חשבונית</span><span><b style="background:${C.navy}"></b>שמירת הטבלה</span></div>
     <div class="note">דיווח שנסגר באמצע לא נספר כאן, הוא מופיע כנפילה במשפך.</div>` : none)
   h += card('ההסבר בפתיחה', 'עד איזה שלב צופים בהסבר', tour(1) ? bars([['שלב 1 מתוך 4', tour(1)], ['שלב 2', tour(2)], ['שלב 3', tour(3)], ['שלב 4', tour(4)], ['הושלם', cnt('tour_done')], ['דולג', cnt('tour_skip'), C.warn]]) : none)
-  h += card('כיבוי שליחת הנתונים', 'מחשבים שכיבו את המתג בהגדרות', tiles([fmt([...offs].filter((x) => !ons.has(x)).length), 'כיבו'], [fmt(d.installs.length), 'שלחו אי פעם']) + '<div class="note">אחרי הכיבוי נשלחת רק ההודעה ״כובה״, ומאז לא נשלח כלום מאותו מחשב.</div>')
-  h += card('עדכון לגרסה חדשה', 'כמה מחשבים כבר בגרסה האחרונה', tiles([`${onLatest} מתוך ${d.installs.length}`, 'בגרסה האחרונה'], [fmt(cnt('update_applied')), `לחצו ״עדכן עכשיו״ (מתוך ${fmt(cnt('update_shown'))})`]) + (latestV ? `<div class="note">הגרסה האחרונה נבנתה ב-${esc(latestV)}</div>` : ''))
+  h += card('כיבוי שליחת הנתונים', 'מחשבים שכיבו את המתג בהגדרות', tiles([fmt([...offs].filter((x) => !ons.has(x)).length), 'כיבו'], [fmt(insts.length), 'שלחו אי פעם']) + '<div class="note">אחרי הכיבוי נשלחת רק ההודעה ״כובה״, ומאז לא נשלח כלום מאותו מחשב.</div>')
+  h += card('עדכון לגרסה חדשה', 'כמה מחשבים כבר בגרסה האחרונה', tiles([`${onLatest} מתוך ${insts.length}`, 'בגרסה האחרונה'], [fmt(cnt('update_applied')), `לחצו ״עדכן עכשיו״ (מתוך ${fmt(cnt('update_shown'))})`]) + (latestV ? `<div class="note">הגרסה האחרונה נבנתה ב-${esc(latestV)}</div>` : ''))
   h += '</div>'
 
   // מחשבים
@@ -233,7 +241,7 @@ function render() {
     for (const i of [...d.installs].sort((a, b) => b.last - a.last)) {
       const L = labelOf(i.install)
       const t = d.events.filter((e) => e.install === i.install && e.e === 'report_saved')
-      h += `<tr><td><input type="text" data-id="${esc(i.install)}" value="${esc(L.label)}" placeholder="למשל: מחשב הקליניקה" aria-label="שם למחשב ${esc(i.install)}" style="width:220px" /></td>
+      h += `<tr${i.install === st.who ? ' class="picked"' : ''}><td><input type="text" data-id="${esc(i.install)}" value="${esc(L.label)}" placeholder="למשל: מחשב הקליניקה" aria-label="שם למחשב ${esc(i.install)}" style="width:220px" /></td>
         <td class="mono">${esc(i.install)}</td><td>${when(i.last)}</td><td>${perMonth[`${i.install}|${mKey}`] ?? '–'}</td><td>${fmt(sum(t, (e) => e.p.tables))}</td>
         <td><button class="sw" role="switch" data-id="${esc(i.install)}" aria-checked="${!L.excluded}"><span></span>${L.excluded ? 'לא נכלל' : 'נכלל'}</button></td></tr>`
     }
