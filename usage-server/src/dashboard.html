@@ -157,7 +157,7 @@ function render() {
   let h = `<div class="kpis">
     <div class="card kpi"><div class="l">מחשבים פעילים</div><div class="v">${installsIn.length}</div><div class="s">${st.who ? 'מחשב אחד נבחר' : `מתוך ${insts.length} שהתקינו`}</div></div>
     <div class="card kpi"><div class="l">מטופלים בחודש, בממוצע</div><div class="v">${pm.length ? Math.round(sum(pm, (x) => x) / pm.length) : '–'}</div><div class="s">למחשב</div></div>
-    <div class="card kpi"><div class="l">טבלאות שנשמרו</div><div class="v">${fmt(tables)}</div><div class="s">מתוך ${fmt(cnt('report_start'))} פעמים שהתחילו דיווח</div></div>
+    <div class="card kpi"><div class="l">טבלאות שנשמרו</div><div class="v">${fmt(tables)}</div><div class="s">${saved.length === 1 ? 'בדיווח אחד' : `ב-${fmt(saved.length)} דיווחים`}, מתוך ${fmt(cnt('report_start'))} שהתחילו</div></div>
     <div class="card kpi"><div class="l">סומנו כשולמו</div><div class="v">${fmt(paid)}</div><div class="s">מתוך ${fmt(tables)} טבלאות</div></div>
   </div>`
 
